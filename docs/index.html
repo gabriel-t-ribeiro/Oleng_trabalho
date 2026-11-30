@@ -799,6 +799,20 @@
       color: var(--text);
       line-height: 1.55;
     }
+    .conv-note {
+      margin: 0.7rem 0 0;
+      padding: 0.65rem 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      background: var(--bg-subtle);
+      font-size: 0.80rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .conv-note strong {
+      color: var(--text);
+    }
     .pareto-tooltip {
       position: absolute;
       pointer-events: none;
@@ -1287,19 +1301,39 @@
         <div class="card-header" style="margin-bottom: 0.65rem;">
           <div>
             <h3 class="card-title">2. SciPy Optimization Convergence (SLSQP vs. trust-constr vs. GCMMA)</h3>
-            <p class="card-sub">Objective fuel mass $f(x)$ and log-scale constraint violation $\max(0, g_j)$ across iterations (log-iteration axis so 20-iter SLSQP and 301-iter trust-constr are both clear)</p>
+            <p class="card-sub">Objective fuel mass $f(x)$ and log-scale constraint violation $\max(0, g_j)$ across iterations (auto-zooms linear axis for SLSQP/GCMMA; switches to log scale when trust-constr is enabled)</p>
           </div>
           <span id="convStatusBadge" class="badge badge-ok">Live Telemetry</span>
         </div>
-        <div class="eff-mini-legend" aria-label="Convergence chart legend" style="margin-bottom: 0.65rem;">
-          <span><span class="pill-dot" style="background: #e11d48;"></span>SLSQP Pulse-and-Glide (v₀=50, 20 iters)</span>
-          <span><span class="pill-dot" style="background: var(--chart-teal);"></span>SLSQP Coast-Down (v₀=90, 21 iters)</span>
-          <span><span class="pill-dot" style="background: var(--chart-amber);"></span>trust-constr (v₀=90, 301 iters · interior-feasible)</span>
-          <span><span class="pill-dot" style="background: var(--chart-blue);"></span>Custom GCMMA (v₀=90, 45 iters)</span>
+        <div class="map-toggles" role="group" aria-label="Convergence chart solver toggles" style="margin-bottom: 0.65rem;">
+          <span class="toggles-label">Toggle solvers:</span>
+          <button id="togConvPg" class="toggle-pill" type="button" data-conv-key="scipy_pulse_glide_50" aria-pressed="true">
+            <span class="pill-check" aria-hidden="true">✓</span>
+            <span class="pill-dot" style="background: #e11d48;"></span>
+            SLSQP Pulse-and-Glide (v₀=50)
+          </button>
+          <button id="togConvSlsqp90" class="toggle-pill" type="button" data-conv-key="scipy_slsqp_90" aria-pressed="true">
+            <span class="pill-check" aria-hidden="true">✓</span>
+            <span class="pill-dot" style="background: var(--chart-teal);"></span>
+            SLSQP Coast-Down (v₀=90)
+          </button>
+          <button id="togConvTrust" class="toggle-pill" type="button" data-conv-key="scipy_trust_constr_90" aria-pressed="false">
+            <span class="pill-check" aria-hidden="true">☐</span>
+            <span class="pill-dot" style="background: var(--chart-amber);"></span>
+            trust-constr (v₀=90)
+          </button>
+          <button id="togConvGcmma" class="toggle-pill" type="button" data-conv-key="gcmma_v0_90" aria-pressed="false">
+            <span class="pill-check" aria-hidden="true">☐</span>
+            <span class="pill-dot" style="background: var(--chart-blue);"></span>
+            Conditioned GCMMA (v₀=90, smoothed + normalized)
+          </button>
         </div>
         <div class="canvas-wrap conv-h">
           <canvas id="scipyConvCanvas"></canvas>
         </div>
+        <p class="conv-note">
+          <strong>Note:</strong> The historical coursework GCMMA failure plots above (10<sup>10</sup> penalty spikes, 10<sup>5</sup>–10<sup>7</sup> violations) used discrete gears and unscaled constraints. Even after adding tanh gear smoothing, dimensionless constraint normalization, and tight |a| ≤ 0.5 m/s<sup>2</sup> bounds, the optional Conditioned GCMMA overlay still oscillates in and out of feasibility through iteration 42—whereas SciPy SLSQP converges monotonically in ~20 iterations.
+        </p>
       </div>
 
       <!-- Card 3: Pulse-and-Glide vs. Comfort vs. GCMMA + Thermodynamic Efficiency Map -->
@@ -2615,6 +2649,35 @@
     }
 
     // Card 2: SciPy Optimization Convergence (2-panel: Objective f & Log-Scale Violation)
+    const convSolvers = {
+      scipy_pulse_glide_50: true,
+      scipy_slsqp_90: true,
+      scipy_trust_constr_90: false,
+      gcmma_v0_90: false
+    };
+    const convToggleBtns = Array.from(document.querySelectorAll("[data-conv-key]"));
+
+    function syncConvToggleButtons() {
+      const sd = window.SIM_DATA;
+      convToggleBtns.forEach(btn => {
+        const key = btn.dataset.convKey;
+        const entry = sd ? sd[key] : null;
+        const hasData = !!(entry && Array.isArray(entry.history_f) && entry.history_f.length > 0);
+        btn.disabled = !hasData;
+        setLayerToggleVisual(btn, hasData && !!convSolvers[key]);
+      });
+    }
+
+    convToggleBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.convKey;
+        if (!key) return;
+        convSolvers[key] = !convSolvers[key];
+        syncConvToggleButtons();
+        drawConvCanvas();
+      });
+    });
+
     function drawConvCanvas() {
       if (!scipyConvCanvas) return;
       const { ctx, w, h } = setupHiDPI(scipyConvCanvas);
@@ -2626,28 +2689,21 @@
         { key: "scipy_pulse_glide_50", label: "SLSQP Pulse-and-Glide (v₀=50)", col: "#e11d48", dash: [], lw: 2.6 },
         { key: "scipy_slsqp_90", label: "SLSQP Coast-Down (v₀=90)", col: cssVar("--chart-teal"), dash: [], lw: 2.3 },
         { key: "scipy_trust_constr_90", label: "trust-constr (v₀=90)", col: cssVar("--chart-amber"), dash: [6, 3], lw: 2.2 },
-        { key: "gcmma_v0_90", label: "Custom GCMMA (v₀=90)", col: cssVar("--chart-blue"), dash: [4, 4], lw: 2.0 }
+        { key: "gcmma_v0_90", label: "Conditioned GCMMA (v₀=90)", col: cssVar("--chart-blue"), dash: [4, 4], lw: 2.0 }
       ];
 
-      const series = rawDefs.map(def => {
+      const availableSeries = rawDefs.map(def => {
         const entry = sd ? sd[def.key] : null;
         const hf = entry && Array.isArray(entry.history_f) && entry.history_f.length > 0 ? entry.history_f : null;
         const hv = entry && Array.isArray(entry.history_viol) && entry.history_viol.length > 0 ? entry.history_viol : null;
         return { ...def, hf, hv };
       }).filter(s => s.hf);
 
-      if (badge) {
-        const scipyCount = series.filter(s => s.key.startsWith("scipy_")).length;
-        if (scipyCount > 0) {
-          badge.className = "badge badge-ok";
-          badge.textContent = `${series.length} Solvers Tracked`;
-        } else {
+      if (availableSeries.length === 0) {
+        if (badge) {
           badge.className = "badge badge-warn";
           badge.textContent = "Awaiting SciPy history_f…";
         }
-      }
-
-      if (series.length === 0) {
         ctx.fillStyle = cssVar("--text-muted");
         ctx.font = "600 13px Inter, sans-serif";
         ctx.textAlign = "center";
@@ -2655,12 +2711,39 @@
         return;
       }
 
-      // Log10 x-axis so 20-iter SLSQP, 45-iter GCMMA, and 301-iter trust-constr are all crisp
-      const maxIter = Math.max(10, ...series.map(s => s.hf.length));
+      const series = availableSeries.filter(s => convSolvers[s.key]);
+
+      if (badge) {
+        if (series.length === 0) {
+          badge.className = "badge badge-ref";
+          badge.textContent = "0 Solvers Selected";
+        } else {
+          badge.className = "badge badge-ok";
+          badge.textContent = `${series.length} of ${availableSeries.length} Shown`;
+        }
+      }
+
+      if (series.length === 0) {
+        ctx.fillStyle = cssVar("--text-muted");
+        ctx.font = "600 13px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Select at least one solver above to plot", w / 2, h / 2);
+        ctx.textBaseline = "alphabetic";
+        return;
+      }
+
+      // Dynamically fit X-axis to checked series: linear for SLSQP/GCMMA, log only when trust-constr is checked
+      const useLogX = series.some(s => s.key === "scipy_trust_constr_90");
+      const maxIter = Math.max(5, ...series.map(s => s.hf.length));
       const logXMin = 0; // log10(1)
       const logXMax = Math.log10(Math.max(50, maxIter * 1.12));
-      const rawXTicks = [1, 2, 5, 10, 20, 50, 100, 300].filter(v => v <= maxIter * 1.05);
-      const logXTicks = rawXTicks.map(v => Math.log10(v));
+      const linStep = maxIter <= 25 ? 5 : 10;
+      const linXMax = Math.max(25, Math.ceil(maxIter / linStep) * linStep);
+      const xTicks = useLogX
+        ? [1, 2, 5, 10, 20, 50, 100, 300].filter(v => v <= maxIter * 1.05)
+        : [1, ...Array.from({ length: Math.floor(linXMax / linStep) }, (_, i) => (i + 1) * linStep)];
+      const xAxisLabel = useLogX ? "Iteration k (log scale)" : "Iteration k";
 
       const allF = series.flatMap(s => s.hf).filter(v => Number.isFinite(v) && v < 5);
       const fMinRaw = allF.length ? Math.min(...allF) : 0.15;
@@ -2679,13 +2762,15 @@
         ? { x: m, y: m + boxL.h + 10, w: w - m * 2, h: boxL.h }
         : { x: m + boxL.w + gapX, y: m, w: boxL.w, h: h - m * 2 };
 
-      function drawLogXAxes(box, yMin, yMax, yTicks, title, xLbl, yLbl, yFmt) {
+      function drawConvAxes(box, yMin, yMax, yTicks, title, xLbl, yLbl, yFmt) {
         const pad = { l: 50, r: 16, t: 24, b: 30 };
         const px0 = box.x + pad.l;
         const py0 = box.y + pad.t;
         const pw = Math.max(40, box.w - pad.l - pad.r);
         const ph = Math.max(40, box.h - pad.t - pad.b);
-        const mapX = (iter1Based) => px0 + ((Math.log10(Math.max(1, iter1Based)) - logXMin) / Math.max(logXMax - logXMin, 1e-9)) * pw;
+        const mapX = useLogX
+          ? (iter1Based) => px0 + ((Math.log10(Math.max(1, iter1Based)) - logXMin) / Math.max(logXMax - logXMin, 1e-9)) * pw
+          : (iter1Based) => px0 + ((Math.max(1, iter1Based) - 1) / Math.max(linXMax - 1, 1)) * pw;
         const mapY = (y) => py0 + (1 - (y - yMin) / Math.max(yMax - yMin, 1e-9)) * ph;
 
         ctx.fillStyle = cssVar("--text");
@@ -2703,8 +2788,8 @@
           ctx.textAlign = "right";
           ctx.fillText(yFmt(yv), px0 - 6, y + 3.5);
         });
-        rawXTicks.forEach((xv, idx) => {
-          const x = px0 + ((logXTicks[idx] - logXMin) / Math.max(logXMax - logXMin, 1e-9)) * pw;
+        xTicks.forEach((xv) => {
+          const x = mapX(xv);
           ctx.beginPath(); ctx.moveTo(x, py0); ctx.lineTo(x, py0 + ph); ctx.stroke();
           ctx.fillStyle = cssVar("--text-soft");
           ctx.font = "10px Inter, sans-serif";
@@ -2724,7 +2809,7 @@
       }
 
       // Left Panel: Objective Fuel Mass f(x)
-      const pL = drawLogXAxes(boxL, fMin, fMax, fTicks, "Objective Fuel Mass f(x) vs. Iteration", "Iteration k (log scale)", "Fuel (kg)", v => v.toFixed(2));
+      const pL = drawConvAxes(boxL, fMin, fMax, fTicks, "Objective Fuel Mass f(x) vs. Iteration", xAxisLabel, "Fuel (kg)", v => v.toFixed(2));
       series.forEach(s => {
         const xs = s.hf.map((_, i) => i + 1);
         const ys = s.hf.map(v => Math.max(fMin, Math.min(fMax, v)));
@@ -2743,7 +2828,7 @@
         const sup = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "6": "⁶", "9": "⁹" };
         return "10" + String(e).split("").map(c => sup[c] || c).join("");
       };
-      const pR = drawLogXAxes(boxR, logMin, logMax, logTicks, "Constraint Violation (Log₁₀ Scale)", "Iteration k (log scale)", "Violation", fmtPow);
+      const pR = drawConvAxes(boxR, logMin, logMax, logTicks, "Constraint Violation (Log₁₀ Scale)", xAxisLabel, "Violation", fmtPow);
 
       // Feasibility threshold line at 1e-6
       const yTol = pR.mapY(-6);
@@ -3285,6 +3370,7 @@
     // =========================================================================
     window.__redrawAll = () => {
       syncMapToggleButtons();
+      syncConvToggleButtons();
       updateLab();
       drawScpCanvas();
       drawResultsChart();
@@ -3294,6 +3380,7 @@
     populateResultsSummary();
     populateScipyTable();
     syncMapToggleButtons();
+    syncConvToggleButtons();
     renderAuditPills();
     applyTheme(initialTheme);
     updateScpHud("Ready — click “1. Build Convex Subproblem”", "badge-ok");
