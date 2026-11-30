@@ -2062,7 +2062,7 @@
     // =========================================================================
     const eff3dCanvas = document.getElementById("eff3dCanvas");
     const reset3dViewBtn = document.getElementById("reset3dView");
-    const DEFAULT_3D_VIEW = { yaw: -0.46, pitch: 0.48 };
+    const DEFAULT_3D_VIEW = { yaw: 0.66, pitch: 0.40 };
     const eff3dView = { yaw: DEFAULT_3D_VIEW.yaw, pitch: DEFAULT_3D_VIEW.pitch };
     let lastLabState = null;
 
@@ -2081,7 +2081,7 @@
 
       const V_MIN = 20, V_MAX = 125, V_STEP = 5;
       const XI_MIN = 0.75, XI_MAX = 3.60, XI_STEP = 0.15;
-      const ETA_MIN = 0, ETA_MAX = 40;
+      const ETA_MIN = 18, ETA_MAX = 38;
 
       const cosY = Math.cos(eff3dView.yaw);
       const sinY = Math.sin(eff3dView.yaw);
@@ -2092,7 +2092,7 @@
       function rawProject(v, xi, etaPct) {
         const nx = ((v - V_MIN) / (V_MAX - V_MIN)) * 2 - 1;
         const ny = ((xi - XI_MIN) / (XI_MAX - XI_MIN)) * 2 - 1;
-        const nz = ((etaPct - ETA_MIN) / (ETA_MAX - ETA_MIN)) * 1.4 - 0.7;
+        const nz = ((etaPct - ETA_MIN) / (ETA_MAX - ETA_MIN)) * 1.65 - 0.825;
 
         const x1 = nx * cosY - ny * sinY;
         const y1 = nx * sinY + ny * cosY;
@@ -2115,7 +2115,7 @@
       let minRx = Infinity, maxRx = -Infinity, minRy = Infinity, maxRy = -Infinity;
       [V_MIN, V_MAX].forEach(vv => {
         [XI_MIN, XI_MAX].forEach(xx => {
-          [0, ETA_MAX].forEach(ee => {
+          [ETA_MIN, ETA_MAX].forEach(ee => {
             const rp = rawProject(vv, xx, ee);
             if (rp.rx < minRx) minRx = rp.rx;
             if (rp.rx > maxRx) maxRx = rp.rx;
@@ -2142,24 +2142,24 @@
         };
       }
 
-      // 1. Floor gridlines (eta = 0) and bounding box edges
+      // 1. Floor gridlines (eta = ETA_MIN) and bounding box edges
       ctx.save();
       ctx.strokeStyle = gridCol;
       ctx.lineWidth = 1;
       [20, 40, 60, 80, 100, 120].forEach(v => {
-        const p0 = project3D(v, XI_MIN, 0);
-        const p1 = project3D(v, XI_MAX, 0);
+        const p0 = project3D(v, XI_MIN, ETA_MIN);
+        const p1 = project3D(v, XI_MAX, ETA_MIN);
         ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.stroke();
       });
       [0.8, 1.0, 1.4, 2.1, 3.5].forEach(xi => {
-        const p0 = project3D(V_MIN, xi, 0);
-        const p1 = project3D(V_MAX, xi, 0);
+        const p0 = project3D(V_MIN, xi, ETA_MIN);
+        const p1 = project3D(V_MAX, xi, ETA_MIN);
         ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.stroke();
       });
 
       // Bounding box 12 edges
       const boxCorners = [
-        [V_MIN, XI_MIN, 0], [V_MAX, XI_MIN, 0], [V_MAX, XI_MAX, 0], [V_MIN, XI_MAX, 0],
+        [V_MIN, XI_MIN, ETA_MIN], [V_MAX, XI_MIN, ETA_MIN], [V_MAX, XI_MAX, ETA_MIN], [V_MIN, XI_MAX, ETA_MIN],
         [V_MIN, XI_MIN, ETA_MAX], [V_MAX, XI_MIN, ETA_MAX], [V_MAX, XI_MAX, ETA_MAX], [V_MIN, XI_MAX, ETA_MAX]
       ].map(([v, xi, e]) => project3D(v, xi, e));
 
@@ -2190,7 +2190,7 @@
           const xi = XI_MIN + j * XI_STEP;
           const gp = evalWithGearRatio(v, state.accel, xi);
           const valid = gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi;
-          const etaPct = valid ? Math.max(0, Math.min(40, gp.eta * 100)) : null;
+          const etaPct = valid ? Math.max(ETA_MIN, Math.min(ETA_MAX, gp.eta * 100)) : null;
           row.push({
             v, xi, etaPct,
             proj: etaPct !== null ? project3D(v, xi, etaPct) : null
@@ -2307,7 +2307,7 @@
       if (liveValid) {
         const liveEta = Math.max(0, Math.min(40, state.eta * 100));
         const pTop = project3D(state.vKmh, state.xi_n, liveEta + 0.6);
-        const pBase = project3D(state.vKmh, state.xi_n, 0);
+        const pBase = project3D(state.vKmh, state.xi_n, ETA_MIN);
         ctx.save();
         ctx.setLineDash([3, 3]);
         ctx.strokeStyle = "#fb923c";
@@ -2323,8 +2323,8 @@
 
         ctx.font = "700 11px JetBrains Mono, monospace";
         ctx.fillStyle = textCol;
-        ctx.textAlign = "left";
-        ctx.fillText(`η=${liveEta.toFixed(1)}%`, pTop.sx + 9, pTop.sy - 6);
+        ctx.textAlign = "right";
+        ctx.fillText(`η=${liveEta.toFixed(1)}%`, pTop.sx - 10, pTop.sy - 10);
         ctx.restore();
       } else {
         ctx.save();
@@ -2340,45 +2340,48 @@
       ctx.font = "10.5px Inter, sans-serif";
       ctx.fillStyle = softCol;
 
-      // Speed axis ticks along (v, XI_MIN, 0)
+      // Speed axis ticks along (v, XI_MIN, ETA_MIN)
       ctx.textAlign = "center";
       [20, 40, 60, 80, 100, 120].forEach(v => {
-        const p = project3D(v, XI_MIN, 0);
-        ctx.fillText(String(v), p.sx, p.sy + 14);
+        const p = project3D(v, XI_MIN, ETA_MIN);
+        ctx.fillText(String(v), p.sx + 6, p.sy + 14);
       });
-      const vMid = project3D(72.5, XI_MIN, 0);
+      const vMid = project3D(72.5, XI_MIN, ETA_MIN);
       ctx.font = "600 11.5px Inter, sans-serif";
       ctx.fillStyle = mutedCol;
-      ctx.fillText("Vehicle Speed v (km/h)", vMid.sx, vMid.sy + 30);
+      ctx.textAlign = "left";
+      ctx.fillText("Vehicle Speed v (km/h)", vMid.sx + 18, vMid.sy + 36);
 
-      // Gear Ratio axis ticks along (V_MAX, xi, 0)
+      // Gear Ratio axis ticks along frontmost xi edge
+      const xiEdgeV = eff3dView.yaw >= 0 ? V_MIN : V_MAX;
+      const xiOnLeft = eff3dView.yaw >= 0;
       ctx.font = "10.5px Inter, sans-serif";
       ctx.fillStyle = softCol;
-      ctx.textAlign = "left";
+      ctx.textAlign = xiOnLeft ? "right" : "left";
       [0.8, 1.4, 2.1, 2.8, 3.5].forEach(xi => {
-        const p = project3D(V_MAX, xi, 0);
-        ctx.fillText(xi.toFixed(1), p.sx + 7, p.sy + 4);
+        const p = project3D(xiEdgeV, xi, ETA_MIN);
+        ctx.fillText(xi.toFixed(1), p.sx + (xiOnLeft ? -8 : 8), p.sy + 13);
       });
-      const xiMid = project3D(V_MAX, 2.15, 0);
+      const xiMid = project3D(xiEdgeV, 2.15, ETA_MIN);
       ctx.font = "600 11.5px Inter, sans-serif";
       ctx.fillStyle = mutedCol;
-      ctx.fillText("Gear Ratio ξₙ", xiMid.sx + 28, xiMid.sy + 18);
+      ctx.fillText("Gear Ratio ξₙ", xiMid.sx + (xiOnLeft ? -30 : 30), xiMid.sy + 28);
 
       // Efficiency vertical axis ticks along leftmost vertical edge
       let leftCorner = [V_MIN, XI_MIN];
       let minXCam = Infinity;
       [[V_MIN, XI_MIN], [V_MAX, XI_MIN], [V_MAX, XI_MAX], [V_MIN, XI_MAX]].forEach(([vv, xx]) => {
-        const p = project3D(vv, xx, 0);
+        const p = project3D(vv, xx, ETA_MIN);
         if (p.xCam < minXCam) { minXCam = p.xCam; leftCorner = [vv, xx]; }
       });
       ctx.font = "10.5px Inter, sans-serif";
       ctx.fillStyle = softCol;
       ctx.textAlign = "right";
-      [0, 10, 20, 30, 40].forEach(e => {
+      [18, 22, 26, 30, 34, 38].forEach(e => {
         const p = project3D(leftCorner[0], leftCorner[1], e);
         ctx.fillText(`${e}%`, p.sx - 7, p.sy + 4);
       });
-      const eMid = project3D(leftCorner[0], leftCorner[1], 22);
+      const eMid = project3D(leftCorner[0], leftCorner[1], 28);
       ctx.font = "600 11.5px Inter, sans-serif";
       ctx.fillStyle = mutedCol;
       ctx.fillText("Efficiency η (%)", eMid.sx - 34, eMid.sy - 6);
