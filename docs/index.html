@@ -711,6 +711,15 @@
       background: #fb923c;
       box-shadow: 0 0 0 2px color-mix(in srgb, #ef4444 45%, transparent);
     }
+    .guide-swatch.ring {
+      width: 10px;
+      height: 10px;
+      margin: 0.28rem 2px 0;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px #0f172a;
+      background: transparent;
+    }
 
     /* SciPy Section Specifics */
     .canvas-wrap.xtall { height: 470px; }
@@ -1031,6 +1040,10 @@
               <li>
                 <span class="guide-swatch dot"></span>
                 <span><strong>Orange/Red crosshair dot:</strong> Your live operating point for the current $(v, a, k)$ sliders — increasing acceleration $a$ adds inertial power ($m_v \gamma_m a v$) and pushes the dot vertically in load ratio (turning red if $P_i > P_e$), while speed $v$ and smoothing $k$ shift RPM horizontally.</span>
+              </li>
+              <li>
+                <span class="guide-swatch ring"></span>
+                <span><strong>G1–G5 gear rings &amp; live $a$ curve:</strong> Shows all 5 discrete gears at the current $(v, a)$ — solid white rings are feasible ($1000\text{–}6000$ RPM, $P_i \le P_e$) while dashed red rings show over-rev, lugging, or power-limited gears. When $a \neq 0$, an amber dotted curve shows how acceleration shifts the full $50\text{–}120\text{ km/h}$ multi-gear locus.</span>
               </li>
             </ul>
           </div>
@@ -1542,9 +1555,10 @@
       return 0.8;
     }
 
-    function evalPoint(vKmh, accel, k) {
+    const GEAR_RATIOS = [3.5, 2.1, 1.4, 1.0, 0.8];
+
+    function evalWithGearRatio(vKmh, accel, xi_n) {
       const vMs = Math.max(vKmh / 3.6, 0.1);
-      const xi_n = smoothGear(vKmh, k);
       const rpm = (9.55 * vMs * P.xi_ax * xi_n) / P.rd;
       const r_n = rpm / P.nP;
       const Pe = P.PP * (P.a * r_n + P.b * r_n * r_n - P.c * r_n * r_n * r_n);
@@ -1567,6 +1581,10 @@
       }
       const feasible = (vKmh >= 50 && vKmh <= 120 && rpm >= 1000 && rpm <= 6000 && Pe >= Pi);
       return { vKmh, accel, xi_n, rpm, r_n, Pe, Pi, pRoll, pAero, pInert, r_P, eta, l100, feasible };
+    }
+
+    function evalPoint(vKmh, accel, k) {
+      return evalWithGearRatio(vKmh, accel, smoothGear(vKmh, k));
     }
 
     // =========================================================================
@@ -1842,6 +1860,50 @@
         }
       }
 
+      // Overlay 1b: Dynamic multi-gear sweep curve at current acceleration (when a != 0)
+      if (Math.abs(state.accel) >= 0.02) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pad.l, pad.t, plotW, plotH);
+        ctx.clip();
+
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.95)";
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.setLineDash([2.5, 4]);
+        ctx.beginPath();
+        let started = false;
+        let labelPt = null;
+        for (let v = 50; v <= 120; v += 1.5) {
+          const pt = evalPoint(v, state.accel, state.k);
+          const x = mapX(pt.rpm);
+          const y = mapY(Math.max(5, Math.min(100, pt.r_P * 100)));
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+          if (!labelPt && pt.r_P * 100 >= 5 && pt.r_P * 100 <= 100) {
+            labelPt = { x, y };
+          }
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        if (labelPt) {
+          const aSign = state.accel >= 0 ? "+" : "";
+          const aLabel = `a = ${aSign}${state.accel.toFixed(2)} m/s²`;
+          ctx.font = "700 10px Inter, sans-serif";
+          ctx.textAlign = labelPt.x > w - pad.r - 95 ? "right" : "left";
+          const lx = labelPt.x > w - pad.r - 95 ? labelPt.x - 6 : labelPt.x + 6;
+          const yOffset = state.accel >= 0 ? -7 : 12;
+          const ly = Math.max(pad.t + 12, Math.min(h - pad.b - 6, labelPt.y + yOffset));
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+          ctx.lineWidth = 3;
+          ctx.strokeText(aLabel, lx, ly);
+          ctx.fillStyle = "#fbbf24";
+          ctx.fillText(aLabel, lx, ly);
+        }
+      }
+
       // Overlay 2: GCMMA (v0=90) powered operating points
       if (mapOverlays.gcmma && sd && sd.gcmma_v0_90 && sd.gcmma_v0_90.telemetry) {
         const g = sd.gcmma_v0_90.telemetry;
@@ -1913,6 +1975,49 @@
       ctx.font = "700 11px Inter, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText("Peak η ≈ 37.3%", starX + 9, starY + 4);
+
+      // All 5 discrete gears (G1-G5) at current (v, a)
+      GEAR_RATIOS.forEach((xi, idx) => {
+        const gp = evalWithGearRatio(state.vKmh, state.accel, xi);
+        if (gp.rpm < 800 || gp.rpm > 6200) return;
+
+        const gx = mapX(Math.max(1000, Math.min(6000, gp.rpm)));
+        const gy = mapY(Math.max(5, Math.min(100, gp.r_P * 100)));
+        const gearFeasible = gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi;
+        const label = `G${idx + 1}`;
+
+        ctx.save();
+        if (gearFeasible) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 5.5, 0, Math.PI * 2);
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 5.5, 0, Math.PI * 2);
+          ctx.setLineDash([2.5, 2.5]);
+          ctx.strokeStyle = "rgba(248, 113, 113, 0.9)";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.font = "700 10px Inter, sans-serif";
+        const alignRight = gx > w - pad.r - 28;
+        ctx.textAlign = alignRight ? "right" : "left";
+        const lx = alignRight ? gx - 8 : gx + 8;
+        const ly = gy < pad.t + 14 ? gy + 12 : gy - 5;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.lineWidth = 3;
+        ctx.strokeText(label, lx, ly);
+        ctx.fillStyle = gearFeasible ? "#ffffff" : "#fca5a5";
+        ctx.fillText(label, lx, ly);
+        ctx.restore();
+      });
 
       // Live operating point crosshair
       const clampedRpm = Math.max(1000, Math.min(6000, state.rpm));
