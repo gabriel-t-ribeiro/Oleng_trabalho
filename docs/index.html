@@ -395,7 +395,10 @@
       border: 1px solid var(--border);
     }
     .canvas-wrap.tall { height: 365px; }
+    .canvas-wrap.eff3d-wrap { height: 400px; }
     .canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+    #eff3dCanvas { cursor: grab; touch-action: none; }
+    #eff3dCanvas.dragging { cursor: grabbing; }
 
     /* Stacked Power Bar */
     .power-bar-track {
@@ -1068,6 +1071,24 @@
           <span><span class="dot-swatch" style="background: var(--chart-blue);"></span>Aerodynamic (∝ v³): <strong id="legAero">—</strong></span>
           <span><span class="dot-swatch" style="background: var(--chart-orange);"></span>Inertial (∝ a·v): <strong id="legInert">—</strong></span>
         </div>
+      </div>
+
+      <div id="eff3dCard" class="card" style="margin-top: 1.15rem;">
+        <div class="card-header" style="margin-bottom: 0.55rem; align-items: flex-start; gap: 0.75rem;">
+          <div>
+            <h3 class="card-title">3D Powertrain Efficiency Surface η(v, ξₙ, a)</h3>
+            <p class="card-sub">Drag to rotate · Synced to Speed (v), Acceleration (a), and Smoothing (k) sliders</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end;">
+            <div class="power-legend" style="gap: 0.75rem; font-size: 0.75rem;">
+              <span><span class="dot-swatch" style="background: linear-gradient(90deg, #a855f7, #38bdf8, #10b981, #f59e0b, #f43f5e);"></span>5th–1st gear ribs</span>
+              <span><span class="dot-swatch" style="background: #fb923c;"></span>Smooth tanh path</span>
+              <span><span class="dot-swatch" style="background: #fb923c; border-radius: 50%; border: 1.5px solid #ffffff;"></span>Live (v, a) point</span>
+            </div>
+            <button id="reset3dView" class="btn btn-sm" type="button">Reset View</button>
+          </div>
+        </div>
+        <div class="canvas-wrap eff3d-wrap"><canvas id="eff3dCanvas"></canvas></div>
       </div>
     </div>
   </section>
@@ -2036,6 +2057,373 @@
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.2; ctx.stroke();
     }
 
+    // =========================================================================
+    // 3b. Interactive 3D Powertrain Efficiency Surface
+    // =========================================================================
+    const eff3dCanvas = document.getElementById("eff3dCanvas");
+    const reset3dViewBtn = document.getElementById("reset3dView");
+    const DEFAULT_3D_VIEW = { yaw: -0.46, pitch: 0.48 };
+    const eff3dView = { yaw: DEFAULT_3D_VIEW.yaw, pitch: DEFAULT_3D_VIEW.pitch };
+    let lastLabState = null;
+
+    function drawEff3dCanvas(state) {
+      if (!eff3dCanvas || !state) return;
+      lastLabState = state;
+      const { ctx, w, h } = setupHiDPI(eff3dCanvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const isDark = root.getAttribute("data-theme") === "dark";
+      const textCol = cssVar("--text");
+      const mutedCol = cssVar("--text-muted");
+      const softCol = cssVar("--text-soft");
+      const gridCol = cssVar("--chart-grid");
+      const boxCol = cssVar("--border-strong");
+
+      const V_MIN = 20, V_MAX = 125, V_STEP = 5;
+      const XI_MIN = 0.75, XI_MAX = 3.60, XI_STEP = 0.15;
+      const ETA_MIN = 0, ETA_MAX = 40;
+
+      const cosY = Math.cos(eff3dView.yaw);
+      const sinY = Math.sin(eff3dView.yaw);
+      const cosP = Math.cos(eff3dView.pitch);
+      const sinP = Math.sin(eff3dView.pitch);
+      const fov = 3.8;
+
+      function rawProject(v, xi, etaPct) {
+        const nx = ((v - V_MIN) / (V_MAX - V_MIN)) * 2 - 1;
+        const ny = ((xi - XI_MIN) / (XI_MAX - XI_MIN)) * 2 - 1;
+        const nz = ((etaPct - ETA_MIN) / (ETA_MAX - ETA_MIN)) * 1.4 - 0.7;
+
+        const x1 = nx * cosY - ny * sinY;
+        const y1 = nx * sinY + ny * cosY;
+        const z1 = nz;
+
+        const xCam = x1;
+        const yCam = z1 * cosP + y1 * sinP;
+        const zCam = -y1 * cosP + z1 * sinP;
+        const persp = fov / Math.max(0.6, fov - zCam);
+        return {
+          rx: xCam * persp,
+          ry: -yCam * persp,
+          xCam,
+          yCam,
+          zCam
+        };
+      }
+
+      // Auto-fit 3D bounding box inside padded canvas bounds so ticks & labels never clip
+      let minRx = Infinity, maxRx = -Infinity, minRy = Infinity, maxRy = -Infinity;
+      [V_MIN, V_MAX].forEach(vv => {
+        [XI_MIN, XI_MAX].forEach(xx => {
+          [0, ETA_MAX].forEach(ee => {
+            const rp = rawProject(vv, xx, ee);
+            if (rp.rx < minRx) minRx = rp.rx;
+            if (rp.rx > maxRx) maxRx = rp.rx;
+            if (rp.ry < minRy) minRy = rp.ry;
+            if (rp.ry > maxRy) maxRy = rp.ry;
+          });
+        });
+      });
+      const padL = 68, padR = 78, padT = 22, padB = 48;
+      const availW = Math.max(120, w - padL - padR);
+      const availH = Math.max(120, h - padT - padB);
+      const scale = Math.min(availW / Math.max(0.2, maxRx - minRx), availH / Math.max(0.2, maxRy - minRy));
+      const cx = padL + availW * 0.5 - ((minRx + maxRx) * 0.5) * scale;
+      const cy = padT + availH * 0.5 - ((minRy + maxRy) * 0.5) * scale;
+
+      function project3D(v, xi, etaPct) {
+        const rp = rawProject(v, xi, etaPct);
+        return {
+          sx: cx + rp.rx * scale,
+          sy: cy + rp.ry * scale,
+          xCam: rp.xCam,
+          yCam: rp.yCam,
+          zCam: rp.zCam
+        };
+      }
+
+      // 1. Floor gridlines (eta = 0) and bounding box edges
+      ctx.save();
+      ctx.strokeStyle = gridCol;
+      ctx.lineWidth = 1;
+      [20, 40, 60, 80, 100, 120].forEach(v => {
+        const p0 = project3D(v, XI_MIN, 0);
+        const p1 = project3D(v, XI_MAX, 0);
+        ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.stroke();
+      });
+      [0.8, 1.0, 1.4, 2.1, 3.5].forEach(xi => {
+        const p0 = project3D(V_MIN, xi, 0);
+        const p1 = project3D(V_MAX, xi, 0);
+        ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.stroke();
+      });
+
+      // Bounding box 12 edges
+      const boxCorners = [
+        [V_MIN, XI_MIN, 0], [V_MAX, XI_MIN, 0], [V_MAX, XI_MAX, 0], [V_MIN, XI_MAX, 0],
+        [V_MIN, XI_MIN, ETA_MAX], [V_MAX, XI_MIN, ETA_MAX], [V_MAX, XI_MAX, ETA_MAX], [V_MIN, XI_MAX, ETA_MAX]
+      ].map(([v, xi, e]) => project3D(v, xi, e));
+
+      const boxEdges = [
+        [0, 1], [1, 2], [2, 3], [3, 0],
+        [4, 5], [5, 6], [6, 7], [7, 4],
+        [0, 4], [1, 5], [2, 6], [3, 7]
+      ];
+      ctx.strokeStyle = boxCol;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.65;
+      boxEdges.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(boxCorners[a].sx, boxCorners[a].sy);
+        ctx.lineTo(boxCorners[b].sx, boxCorners[b].sy);
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // 2. Sample 22 x 20 surface grid
+      const nV = 22;
+      const nXi = 20;
+      const grid = [];
+      for (let i = 0; i < nV; i++) {
+        const v = V_MIN + i * V_STEP;
+        const row = [];
+        for (let j = 0; j < nXi; j++) {
+          const xi = XI_MIN + j * XI_STEP;
+          const gp = evalWithGearRatio(v, state.accel, xi);
+          const valid = gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi;
+          const etaPct = valid ? Math.max(0, Math.min(40, gp.eta * 100)) : null;
+          row.push({
+            v, xi, etaPct,
+            proj: etaPct !== null ? project3D(v, xi, etaPct) : null
+          });
+        }
+        grid.push(row);
+      }
+
+      // 3. Collect valid quads and sort back-to-front (painter's algorithm)
+      const quads = [];
+      for (let i = 0; i < nV - 1; i++) {
+        for (let j = 0; j < nXi - 1; j++) {
+          const c00 = grid[i][j];
+          const c10 = grid[i + 1][j];
+          const c11 = grid[i + 1][j + 1];
+          const c01 = grid[i][j + 1];
+          if (c00.etaPct === null || c10.etaPct === null || c11.etaPct === null || c01.etaPct === null) continue;
+          const depth = (c00.proj.zCam + c10.proj.zCam + c11.proj.zCam + c01.proj.zCam) * 0.25;
+          const etaAvg = (c00.etaPct + c10.etaPct + c11.etaPct + c01.etaPct) * 0.25;
+          quads.push({
+            pts: [c00.proj, c10.proj, c11.proj, c01.proj],
+            depth,
+            etaAvg
+          });
+        }
+      }
+      quads.sort((a, b) => a.depth - b.depth);
+
+      // 4. Fill and stroke surface quads
+      ctx.save();
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.20)";
+      for (let q = 0; q < quads.length; q++) {
+        const { pts, etaAvg } = quads[q];
+        const [r, g, b] = viridisColor((etaAvg - 12) / 25.5);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].sx, pts[0].sy);
+        ctx.lineTo(pts[1].sx, pts[1].sy);
+        ctx.lineTo(pts[2].sx, pts[2].sy);
+        ctx.lineTo(pts[3].sx, pts[3].sy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 5. Overlay 5 discrete gear ribs (1st..5th)
+      const gearRibs = [
+        { xi: 3.5, label: "1st", color: "#f43f5e", dy: -2 },
+        { xi: 2.1, label: "2nd", color: "#f59e0b", dy: 2 },
+        { xi: 1.4, label: "3rd", color: "#10b981", dy: 2 },
+        { xi: 1.0, label: "4th", color: "#38bdf8", dy: -7 },
+        { xi: 0.8, label: "5th", color: "#a855f7", dy: 8 }
+      ];
+      ctx.save();
+      gearRibs.forEach(rib => {
+        let drawing = false;
+        let lastPt = null;
+        ctx.strokeStyle = rib.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let v = V_MIN; v <= V_MAX; v += 2) {
+          const gp = evalWithGearRatio(v, state.accel, rib.xi);
+          const valid = gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi;
+          if (valid) {
+            const etaPct = Math.max(0, Math.min(40, gp.eta * 100));
+            const pt = project3D(v, rib.xi, etaPct + 0.3);
+            if (!drawing) { ctx.moveTo(pt.sx, pt.sy); drawing = true; }
+            else ctx.lineTo(pt.sx, pt.sy);
+            lastPt = pt;
+          } else if (drawing) {
+            drawing = false;
+          }
+        }
+        ctx.stroke();
+        if (lastPt) {
+          ctx.font = "700 10px Inter, sans-serif";
+          ctx.fillStyle = rib.color;
+          ctx.textAlign = "left";
+          ctx.fillText(rib.label, lastPt.sx + 4, lastPt.sy + rib.dy);
+        }
+      });
+      ctx.restore();
+
+      // 6. Overlay smooth tanh trajectory
+      ctx.save();
+      const drawSmoothPath = (strokeStyle, lineWidth) => {
+        let drawing = false;
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+        for (let v = V_MIN; v <= V_MAX; v += 1.5) {
+          const xi = smoothGear(v, state.k);
+          const gp = evalWithGearRatio(v, state.accel, xi);
+          const valid = gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi;
+          if (valid) {
+            const etaPct = Math.max(0, Math.min(40, gp.eta * 100));
+            const pt = project3D(v, xi, etaPct + 0.5);
+            if (!drawing) { ctx.moveTo(pt.sx, pt.sy); drawing = true; }
+            else ctx.lineTo(pt.sx, pt.sy);
+          } else if (drawing) {
+            drawing = false;
+          }
+        }
+        ctx.stroke();
+      };
+      drawSmoothPath(isDark ? "rgba(15, 23, 42, 0.75)" : "rgba(255, 255, 255, 0.8)", 5);
+      drawSmoothPath("#fb923c", 3);
+      ctx.restore();
+
+      // 7. Live operating dot at (state.vKmh, state.xi_n, state.eta * 100)
+      const liveValid = state.rpm >= 1000 && state.rpm <= 6000 && state.Pe >= state.Pi;
+      if (liveValid) {
+        const liveEta = Math.max(0, Math.min(40, state.eta * 100));
+        const pTop = project3D(state.vKmh, state.xi_n, liveEta + 0.6);
+        const pBase = project3D(state.vKmh, state.xi_n, 0);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pBase.sx, pBase.sy); ctx.lineTo(pTop.sx, pTop.sy); ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath(); ctx.arc(pTop.sx, pTop.sy, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = "700 11px JetBrains Mono, monospace";
+        ctx.fillStyle = textCol;
+        ctx.textAlign = "left";
+        ctx.fillText(`η=${liveEta.toFixed(1)}%`, pTop.sx + 9, pTop.sy - 6);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.font = "600 11px Inter, sans-serif";
+        ctx.fillStyle = cssVar("--accent-red");
+        ctx.textAlign = "left";
+        ctx.fillText("Live (v, a) outside valid RPM / Power envelope", 14, 22);
+        ctx.restore();
+      }
+
+      // 8. Axis ticks & labels
+      ctx.save();
+      ctx.font = "10.5px Inter, sans-serif";
+      ctx.fillStyle = softCol;
+
+      // Speed axis ticks along (v, XI_MIN, 0)
+      ctx.textAlign = "center";
+      [20, 40, 60, 80, 100, 120].forEach(v => {
+        const p = project3D(v, XI_MIN, 0);
+        ctx.fillText(String(v), p.sx, p.sy + 14);
+      });
+      const vMid = project3D(72.5, XI_MIN, 0);
+      ctx.font = "600 11.5px Inter, sans-serif";
+      ctx.fillStyle = mutedCol;
+      ctx.fillText("Vehicle Speed v (km/h)", vMid.sx, vMid.sy + 30);
+
+      // Gear Ratio axis ticks along (V_MAX, xi, 0)
+      ctx.font = "10.5px Inter, sans-serif";
+      ctx.fillStyle = softCol;
+      ctx.textAlign = "left";
+      [0.8, 1.4, 2.1, 2.8, 3.5].forEach(xi => {
+        const p = project3D(V_MAX, xi, 0);
+        ctx.fillText(xi.toFixed(1), p.sx + 7, p.sy + 4);
+      });
+      const xiMid = project3D(V_MAX, 2.15, 0);
+      ctx.font = "600 11.5px Inter, sans-serif";
+      ctx.fillStyle = mutedCol;
+      ctx.fillText("Gear Ratio ξₙ", xiMid.sx + 28, xiMid.sy + 18);
+
+      // Efficiency vertical axis ticks along leftmost vertical edge
+      let leftCorner = [V_MIN, XI_MIN];
+      let minXCam = Infinity;
+      [[V_MIN, XI_MIN], [V_MAX, XI_MIN], [V_MAX, XI_MAX], [V_MIN, XI_MAX]].forEach(([vv, xx]) => {
+        const p = project3D(vv, xx, 0);
+        if (p.xCam < minXCam) { minXCam = p.xCam; leftCorner = [vv, xx]; }
+      });
+      ctx.font = "10.5px Inter, sans-serif";
+      ctx.fillStyle = softCol;
+      ctx.textAlign = "right";
+      [0, 10, 20, 30, 40].forEach(e => {
+        const p = project3D(leftCorner[0], leftCorner[1], e);
+        ctx.fillText(`${e}%`, p.sx - 7, p.sy + 4);
+      });
+      const eMid = project3D(leftCorner[0], leftCorner[1], 22);
+      ctx.font = "600 11.5px Inter, sans-serif";
+      ctx.fillStyle = mutedCol;
+      ctx.fillText("Efficiency η (%)", eMid.sx - 34, eMid.sy - 6);
+      ctx.restore();
+    }
+
+    if (eff3dCanvas) {
+      let dragging3d = false;
+      let lastPtrX = 0, lastPtrY = 0;
+
+      eff3dCanvas.addEventListener("pointerdown", (e) => {
+        dragging3d = true;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        eff3dCanvas.classList.add("dragging");
+        if (eff3dCanvas.setPointerCapture) eff3dCanvas.setPointerCapture(e.pointerId);
+      });
+
+      eff3dCanvas.addEventListener("pointermove", (e) => {
+        if (!dragging3d) return;
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        eff3dView.yaw += dx * 0.008;
+        eff3dView.pitch = Math.max(-1.25, Math.min(1.45, eff3dView.pitch + dy * 0.007));
+        if (lastLabState) drawEff3dCanvas(lastLabState);
+      });
+
+      const endDrag = () => {
+        dragging3d = false;
+        eff3dCanvas.classList.remove("dragging");
+      };
+      eff3dCanvas.addEventListener("pointerup", endDrag);
+      eff3dCanvas.addEventListener("pointercancel", endDrag);
+    }
+
+    if (reset3dViewBtn) {
+      reset3dViewBtn.addEventListener("click", () => {
+        eff3dView.yaw = DEFAULT_3D_VIEW.yaw;
+        eff3dView.pitch = DEFAULT_3D_VIEW.pitch;
+        if (lastLabState) drawEff3dCanvas(lastLabState);
+      });
+    }
+
     function updateLab() {
       const v = parseFloat(sliderV.value);
       const a = parseFloat(sliderA.value);
@@ -2084,6 +2472,7 @@
 
       drawGearCanvas(st);
       drawEffCanvas(st);
+      drawEff3dCanvas(st);
     }
 
     [sliderV, sliderA, sliderK].forEach(el => el.addEventListener("input", updateLab));
