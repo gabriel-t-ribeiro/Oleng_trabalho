@@ -80,7 +80,7 @@ def fast_simulate(x):
         s4 = 0.5 * (1 + np.tanh(k * (v_kmh - 80.0)))
         xi_n = 3.5 + (2.1 - 3.5) * s1 + (1.4 - 2.1) * s2 + (1.0 - 1.4) * s3 + (0.8 - 1.0) * s4
 
-        ni = (9.55 * v_kmh * 3.9 * xi_n) / rd_f
+        ni = (9.55 * v_avg_safe * 3.9 * xi_n) / rd_f
         r_n = ni / nP_f
         Pe = PP_f * (1.0 * r_n + 1.0 * r_n ** 2 - 1.0 * r_n ** 3)
 

@@ -1,5 +1,7 @@
 # ---- added by me
 .idea/
+.ai/
+.DS_Store
 
 # Python
 __pycache__/

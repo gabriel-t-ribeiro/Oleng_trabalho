@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 310" width="1200" height="310" role="img" aria-label="Vehicle Fuel Consumption Optimization using GCMMA Hero Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="areaFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.02"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.9"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="310" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="310" rx="18" fill="url(#grid)" opacity="0.55"/>
+
+  <!-- Subtle radial glow -->
+  <circle cx="960" cy="145" r="210" fill="#0284C7" opacity="0.10"/>
+
+  <!-- Left Title Block -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <rect x="48" y="38" width="296" height="28" rx="14" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+    <circle cx="65" cy="52" r="4.5" fill="#34D399"/>
+    <text x="78" y="56.5" fill="#CBD5E1" font-size="12" font-weight="600" letter-spacing="0.6">NONLINEAR ENGINEERING OPTIMIZATION</text>
+
+    <text x="48" y="114" fill="#F8FAFC" font-size="38" font-weight="800" letter-spacing="-0.6">Vehicle Fuel Optimization</text>
+    <text x="48" y="154" fill="url(#accent)" font-size="34" font-weight="700" letter-spacing="-0.4">with Custom GCMMA Solver</text>
+
+    <text x="48" y="191" fill="#94A3B8" font-size="15.5">Analytical Toyota Yaris powertrain dynamics · Smooth tanh gearbox surrogate ·</text>
+    <text x="48" y="213" fill="#94A3B8" font-size="15.5">Unit-verified physics (Pint) &amp; from-scratch Zillober (1993) Moving Asymptotes</text>
+
+    <!-- Metric Pills -->
+    <g transform="translate(48, 240)">
+      <rect x="0" y="0" width="166" height="44" rx="10" fill="#1E293B" stroke="#334155"/>
+      <text x="14" y="17" fill="#94A3B8" font-size="10.5" font-weight="600">ROUTE &amp; CONTROLS</text>
+      <text x="14" y="34" fill="#F8FAFC" font-size="14" font-weight="700">10 km · 20 vars · 100 g</text>
+
+      <rect x="180" y="0" width="174" height="44" rx="10" fill="#1E293B" stroke="#334155"/>
+      <text x="194" y="17" fill="#94A3B8" font-size="10.5" font-weight="600">FUEL SAVED VS 90 KM/H</text>
+      <text x="194" y="34" fill="#34D399" font-size="14" font-weight="700">−20.9% (0.281 kg)</text>
+
+      <rect x="368" y="0" width="212" height="44" rx="10" fill="#1E293B" stroke="#334155"/>
+      <text x="382" y="17" fill="#94A3B8" font-size="10.5" font-weight="600">PUBLISHED REPORT DOI</text>
+      <text x="382" y="34" fill="#38BDF8" font-size="13.5" font-weight="700">10.48528/48c3-x460</text>
+    </g>
+  </g>
+
+  <!-- Right Telemetry Card -->
+  <g transform="translate(0, 0)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <rect x="705" y="34" width="462" height="246" rx="14" fill="#0F172A" fill-opacity="0.88" stroke="#334155" stroke-width="1.2"/>
+    <text x="728" y="60" fill="#E2E8F0" font-size="13" font-weight="700">GCMMA Optimal Speed Profile (v₀ = 90 km/h → 10 km)</text>
+    <text x="728" y="77" fill="#64748B" font-size="11">Toyota Yaris · 1005 kg · 73.1 kW · 5-speed smooth gearbox</text>
+
+    <!-- Baseline 90 km/h dashed line -->
+    <line x1="735" y1="124.9" x2="1150" y2="124.9" stroke="#F59E0B" stroke-width="1.3" stroke-dasharray="5,4" opacity="0.8"/>
+    <text x="1032" y="117.9" fill="#FBBF24" font-size="10.5" font-weight="600">90 km/h cruise</text>
+
+    <!-- Min speed 50 km/h dashed line -->
+    <line x1="735" y1="210.6" x2="1150" y2="210.6" stroke="#34D399" stroke-width="1.2" stroke-dasharray="3,4" opacity="0.7"/>
+    <text x="1044" y="224.6" fill="#34D399" font-size="10.5" font-weight="600">v_min = 50 km/h</text>
+
+    <!-- Shaded area & optimized curve -->
+    <path d="M 735.0,124.9 L 755.8,132.2 L 776.5,139.8 L 797.2,147.7 L 818.0,155.9 L 838.8,164.3 L 859.5,171.4 L 880.2,182.8 L 901.0,188.4 L 921.8,171.8 L 942.5,178.3 L 963.2,186.9 L 984.0,174.8 L 1004.8,172.2 L 1025.5,173.1 L 1046.2,180.3 L 1067.0,176.5 L 1087.8,175.5 L 1108.5,175.4 L 1129.2,183.6 L 1150.0,183.1 L 1150.0,240 L 735.0,240 Z" fill="url(#areaFill)"/>
+    <path d="M 735.0,124.9 L 755.8,132.2 L 776.5,139.8 L 797.2,147.7 L 818.0,155.9 L 838.8,164.3 L 859.5,171.4 L 880.2,182.8 L 901.0,188.4 L 921.8,171.8 L 942.5,178.3 L 963.2,186.9 L 984.0,174.8 L 1004.8,172.2 L 1025.5,173.1 L 1046.2,180.3 L 1067.0,176.5 L 1087.8,175.5 L 1108.5,175.4 L 1129.2,183.6 L 1150.0,183.1" fill="none" stroke="url(#accent)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Axis baseline -->
+    <line x1="735" y1="240" x2="1150" y2="240" stroke="#475569" stroke-width="1"/>
+    <text x="735" y="258" fill="#64748B" font-size="10.5">0 km</text>
+    <text x="930" y="258" fill="#64748B" font-size="10.5">5 km</text>
+    <text x="1118" y="258" fill="#64748B" font-size="10.5">10 km</text>
+  </g>
+</svg>
