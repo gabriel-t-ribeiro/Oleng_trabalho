@@ -9,6 +9,7 @@ physically corrected Toyota Yaris analytical model (Ben-Chaim et al., 2013).
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import matplotlib
@@ -22,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from gcmma_simples import Otimizador, ProblemaOtimizacao
+from scipy_benchmark import audit_simulation, run_all_scipy_studies
 
 # ---------------------------------------------------------------------------
 # Vehicle & Route Constants (Toyota Yaris — matches main.py)
@@ -424,9 +426,9 @@ def build_hero_banner_svg(out_path: Path, opt_90: dict, base_90: dict):
     out_path.write_text(svg, encoding="utf-8")
 
 
-def plot_gear_smoothing_and_efficiency_map(out_path: Path, opt_90: dict):
+def plot_gear_smoothing_and_efficiency_map(out_path: Path, opt_90: dict, scipy_pg50: dict | None = None):
     """2-panel figure: (A) Discrete vs tanh smooth gear ratios, (B) 2D Engine Efficiency Map."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 5.1), gridspec_kw={"width_ratios": [1.0, 1.15]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 5.2), gridspec_kw={"width_ratios": [1.0, 1.18]})
 
     # --- Panel A: Discrete vs Smooth Gear Ratios ---
     v_grid = np.linspace(5.0, 125.0, 600)
@@ -462,7 +464,7 @@ def plot_gear_smoothing_and_efficiency_map(out_path: Path, opt_90: dict):
 
     # --- Panel B: 2D Engine Efficiency Map eta(r_n, r_P) ---
     rn_grid = np.linspace(0.15, 1.0, 220)
-    rp_grid = np.linspace(0.05, 1.0, 220)
+    rp_grid = np.linspace(0.01, 1.0, 220)
     RN, RP = np.meshgrid(rn_grid, rp_grid)
     MU_P = 0.5968 - 0.1666 * RP + 2.4968 * (RP ** 2) - 2.1128 * (RP ** 3)
     MU_N = 0.7107 + 0.9963 * RN - 1.0582 * (RN ** 2) + 0.3124 * (RN ** 3)
@@ -473,32 +475,63 @@ def plot_gear_smoothing_and_efficiency_map(out_path: Path, opt_90: dict):
     cs = ax2.contour(RN * PARAMS["nP"], RP * 100.0, ETA, levels=[18, 22, 26, 30, 34, 37], colors="white", linewidths=0.75, alpha=0.8)
     ax2.clabel(cs, fmt="%.0f%%", fontsize=8, inline=True)
 
-    # Steady-state cruise curve (50 to 120 km/h)
-    cruise_v = np.linspace(50, 120, 40)
+    # Steady-state cruise curve (50 to 120 km/h, a = 0)
+    cruise_v = np.linspace(50, 120, 45)
     cruise_rpm, cruise_rp = [], []
     for vk in cruise_v:
         sim_c = simulate_detailed(np.zeros(1), v0_ms=vk / 3.6, smooth=True, k=0.5)
         cruise_rpm.append(sim_c["rpm"][1])
         cruise_rp.append(sim_c["r_P"][1] * 100.0)
-    ax2.plot(cruise_rpm, cruise_rp, color="#F8FAFC", lw=2.2, ls="--", label="Steady cruise (50→120 km/h)")
+    ax2.plot(cruise_rpm, cruise_rp, color="#F8FAFC", lw=2.2, ls="--", label="Steady cruise a=0 (50→120 km/h)")
 
     # Overlay GCMMA trajectory (v0 = 90 km/h)
-    valid = opt_90["r_P"][1:] > 0.01
+    valid = opt_90["Pi_kW"][1:] > 0.1
     ax2.scatter(
         opt_90["rpm"][1:][valid],
         opt_90["r_P"][1:][valid] * 100.0,
-        c=C_ORANGE, s=44, edgecolors="white", linewidths=0.9, zorder=5,
-        label="GCMMA trajectory (v₀ = 90 km/h)",
+        c=C_ORANGE, s=46, edgecolors="white", linewidths=0.9, zorder=5,
+        label="GCMMA powered pts (v₀=90, η≈22%)",
     )
+
+    # Overlay SciPy Pulse-and-Glide powered points (jumping into ~36% island!)
+    if scipy_pg50 is not None:
+        pg_powered = scipy_pg50["Pi_kW"][1:] > 0.1
+        pg_rpm = scipy_pg50["rpm"][1:][pg_powered]
+        pg_rp = scipy_pg50["r_P"][1:][pg_powered] * 100.0
+        ax2.scatter(
+            pg_rpm,
+            pg_rp,
+            c="#F43F5E", marker="D", s=62, edgecolors="white", linewidths=1.0, zorder=6,
+            label="SciPy Pulse-and-Glide (v₀=50, η=35.9%)",
+        )
+        # Highlight high-load pulse cluster vs low-load GCMMA
+        pulse_mask = pg_rp > 40.0
+        if np.any(pulse_mask):
+            px = float(np.mean(pg_rpm[pulse_mask]))
+            py = float(np.mean(pg_rp[pulse_mask]))
+            ax2.annotate(
+                "P&G Pulse\n(69% load, η=35.9%)",
+                xy=(px, py),
+                xytext=(1180, 82.0),
+                color="white", fontsize=8.3, fontweight="bold",
+                arrowprops=dict(arrowstyle="->", color="#FDA4AF", lw=1.3, connectionstyle="arc3,rad=0.12"),
+                bbox=dict(boxstyle="round,pad=0.28", fc="#881337", ec="#FDA4AF", lw=0.9, alpha=0.92),
+                zorder=7,
+            )
+
     # Mark optimal peak efficiency island
     max_idx = np.unravel_index(np.argmax(ETA), ETA.shape)
-    ax2.plot(RN[max_idx] * PARAMS["nP"], RP[max_idx] * 100.0, marker="*", markersize=12, color="#FDE047", markeredgecolor="#1E293B", zorder=6)
+    peak_x = float(RN[max_idx] * PARAMS["nP"])
+    peak_y = float(RP[max_idx] * 100.0)
+    ax2.plot(peak_x, peak_y, marker="*", markersize=13, color="#FDE047", markeredgecolor="#1E293B", zorder=7)
     ax2.annotate(
         f"Peak η ≈ {ETA[max_idx]:.1f}%",
-        xy=(RN[max_idx] * PARAMS["nP"], RP[max_idx] * 100.0),
-        xytext=(RN[max_idx] * PARAMS["nP"] + 650, RP[max_idx] * 100.0 - 9),
+        xy=(peak_x, peak_y),
+        xytext=(peak_x + 520, peak_y + 11.0),
         color="white", fontsize=8.5, fontweight="bold",
-        arrowprops=dict(arrowstyle="->", color="#FDE047", lw=1.1),
+        arrowprops=dict(arrowstyle="->", color="#FDE047", lw=1.2),
+        bbox=dict(boxstyle="round,pad=0.24", fc="#0F172A", ec="#FDE047", lw=0.8, alpha=0.85),
+        zorder=7,
     )
 
     cbar = fig.colorbar(cf, ax=ax2, pad=0.02)
@@ -509,8 +542,11 @@ def plot_gear_smoothing_and_efficiency_map(out_path: Path, opt_90: dict):
     ax2.set_xlabel("Engine Speed, nᵢ (RPM)")
     ax2.set_ylabel("Engine Load Ratio, Pᵢ / Pₑ (%)")
     ax2.set_xlim(1000, 6000)
-    ax2.set_ylim(5, 100)
-    ax2.legend(frameon=True, facecolor="#0F172A", framealpha=0.78, edgecolor="none", labelcolor="white", fontsize=8.2, loc="upper left")
+    ax2.set_ylim(0, 100)
+    ax2.legend(
+        frameon=True, facecolor="#0F172A", framealpha=0.85,
+        edgecolor="#475569", labelcolor="white", fontsize=8.0, loc="lower right",
+    )
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
 
@@ -675,6 +711,333 @@ def plot_gcmma_convergence(out_path: Path, hist_90: dict, hist_50: dict):
     plt.close(fig)
 
 
+def _step_series_over_time(sim: dict, key: str) -> tuple[np.ndarray, np.ndarray]:
+    """Return (time_s, step_values) aligned with where='pre' over each [t_{i-1}, t_i] segment."""
+    t = sim["time_s"]
+    vals = sim[key].copy()
+    vals[0] = vals[1]
+    return t, vals
+
+
+def plot_scipy_verification_dashboard(
+    out_path: Path,
+    pg_run: dict,
+    comfort90_run: dict,
+    base_50: dict,
+):
+    """
+    3x2 Physical Verification Telemetry Dashboard vs. Time t (s):
+      A. Speed v(t)
+      B. Acceleration a(t)
+      C. Engine Speed n_i(t)
+      D. Power P_i(t) vs P_e(t) with DFCO zero-fuel coasting shaded
+      E. Thermal Efficiency eta(t)
+      F. Step + Cumulative Fuel m_f(t)
+    Includes an embedded Physics-Audit PASS badge.
+    """
+    pg = pg_run["telemetry"]
+    pg_audit = pg_run["audit"]
+    c90 = comfort90_run["telemetry"]
+
+    fig, axes = plt.subplots(3, 2, figsize=(14.2, 11.4))
+    ax_v, ax_a, ax_n, ax_p, ax_e, ax_f = axes.flatten()
+
+    t_pg = pg["time_s"]
+    t_c90 = c90["time_s"]
+    t_b50 = base_50["time_s"]
+    t_max = max(float(t_b50[-1]), float(t_c90[-1])) * 1.03
+
+    # Identify DFCO zero-fuel coast segments on Pulse-and-Glide (Pi <= 1e-3 kW)
+    coast_intervals = []
+    for i in range(1, len(t_pg)):
+        if pg["Pi_kW"][i] <= 1e-3:
+            coast_intervals.append((float(t_pg[i - 1]), float(t_pg[i])))
+
+    def shade_coasts(ax, label_first: bool = False):
+        for idx_c, (t0, t1) in enumerate(coast_intervals):
+            ax.axvspan(
+                t0, t1, color="#CCFBF1", alpha=0.58, zorder=0,
+                label="DFCO coast (Pᵢ ≤ 0, 0 g fuel)" if (label_first and idx_c == 0) else None,
+            )
+
+    # --- Panel A: Speed v(t) ---
+    shade_coasts(ax_v)
+    ax_v.axhline(50.0, color=C_TEAL, lw=1.0, ls=":", alpha=0.85)
+    ax_v.axhline(120.0, color=C_RED, lw=1.0, ls=":", alpha=0.75)
+    ax_v.plot(t_b50, base_50["velocity_kmh"], color=C_MUTED, lw=1.8, ls=":", label="Steady 50 km/h (0.2421 kg, 720 s)")
+    ax_v.plot(t_c90, c90["velocity_kmh"], color=C_ORANGE, lw=2.2, ls="--", label="Comfort v₀=90 (0.2219 kg, 702 s)")
+    ax_v.plot(t_pg, pg["velocity_kmh"], color=C_BLUE, lw=2.4, marker="o", ms=3.5, label="SciPy P&G v₀=50 (0.2246 kg, 488 s)")
+    ax_v.text(12.0, 121.2, "v_max = 120 km/h", ha="left", va="bottom", fontsize=7.8, color=C_RED, fontweight="bold")
+    ax_v.text(t_max * 0.985, 46.8, "v_min = 50 km/h", ha="right", va="top", fontsize=7.8, color=C_TEAL, fontweight="bold")
+    ax_v.set_title("A. Vehicle Speed vs. Time, v(t)", loc="left", pad=8)
+    ax_v.set_xlabel("Elapsed Time, t (s)")
+    ax_v.set_ylabel("Speed, v (km/h)")
+    ax_v.set_xlim(0, t_max)
+    ax_v.set_ylim(42, 130)
+    ax_v.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.9, loc="upper right")
+    style_axis(ax_v)
+
+    # --- Panel B: Acceleration a(t) ---
+    shade_coasts(ax_a)
+    ax_a.axhspan(-0.30, 0.30, color="#FFF7ED", alpha=0.75, zorder=0, label="Comfort band |a| ≤ 0.30 m/s²")
+    ax_a.axhline(0.0, color="#94A3B8", lw=0.9)
+    t1, a_pg = _step_series_over_time(pg, "acceleration_ms2")
+    t2, a_c90 = _step_series_over_time(c90, "acceleration_ms2")
+    ax_a.step(t_b50, np.zeros_like(t_b50), where="pre", color=C_MUTED, lw=1.6, ls=":", label="Steady 50 (a = 0)")
+    ax_a.step(t2, a_c90, where="pre", color=C_ORANGE, lw=2.1, ls="--", label="Comfort v₀=90 (|Δa| ≤ 0.25)")
+    ax_a.step(t1, a_pg, where="pre", color=C_BLUE, lw=2.3, label="SciPy P&G v₀=50")
+    ax_a.set_title("B. Longitudinal Acceleration, a(t)", loc="left", pad=8)
+    ax_a.set_xlabel("Elapsed Time, t (s)")
+    ax_a.set_ylabel("Acceleration, a (m/s²)")
+    ax_a.set_xlim(0, t_max)
+    ax_a.set_ylim(-0.55, 0.98)
+    ax_a.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.9, loc="upper right")
+    style_axis(ax_a)
+
+    # --- Panel C: Engine RPM n_i(t) ---
+    shade_coasts(ax_n)
+    ax_n.axhline(N_MIN, color=C_TEAL, lw=1.0, ls=":")
+    ax_n.text(t_max * 0.985, N_MIN + 70, "n_min = 1000 RPM", ha="right", fontsize=7.8, color=C_TEAL, fontweight="bold")
+    t1, n_pg = _step_series_over_time(pg, "rpm")
+    t2, n_c90 = _step_series_over_time(c90, "rpm")
+    t3, n_b50 = _step_series_over_time(base_50, "rpm")
+    ax_n.step(t3, n_b50, where="pre", color=C_MUTED, lw=1.7, ls=":", label="Steady 50 km/h")
+    ax_n.step(t2, n_c90, where="pre", color=C_ORANGE, lw=2.1, ls="--", label="Comfort v₀=90")
+    ax_n.step(t1, n_pg, where="pre", color=C_PURPLE, lw=2.3, label="SciPy P&G v₀=50")
+    ax_n.set_title("C. Engine Rotational Speed, nᵢ(t)", loc="left", pad=8)
+    ax_n.set_xlabel("Elapsed Time, t (s)")
+    ax_n.set_ylabel("Engine Speed, nᵢ (RPM)")
+    ax_n.set_xlim(0, t_max)
+    ax_n.set_ylim(850, 3450)
+    ax_n.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.9, loc="upper right")
+    style_axis(ax_n)
+
+    # --- Panel D: Power Envelope P_i(t) vs P_e(t) ---
+    shade_coasts(ax_p, label_first=True)
+    ax_p.axhline(0.0, color="#64748B", lw=0.9)
+    t1, pe_pg = _step_series_over_time(pg, "Pe_kW")
+    _, pi_pg = _step_series_over_time(pg, "Pi_kW")
+    t2, pi_c90 = _step_series_over_time(c90, "Pi_kW")
+    t3, pi_b50 = _step_series_over_time(base_50, "Pi_kW")
+    ax_p.step(t1, pe_pg, where="pre", color=C_SLATE, lw=1.9, ls="--", label="Available Pₑ(t) (P&G)")
+    ax_p.step(t1, pi_pg, where="pre", color=C_BLUE, lw=2.3, label="Required Pᵢ(t) (P&G)")
+    ax_p.step(t2, pi_c90, where="pre", color=C_ORANGE, lw=1.9, ls="-.", label="Required Pᵢ(t) (Comfort v₀=90)")
+    ax_p.step(t3, pi_b50, where="pre", color=C_MUTED, lw=1.5, ls=":", label="Required Pᵢ(t) (Steady 50)")
+    ax_p.set_title("D. Power Envelope Pᵢ(t) ≤ Pₑ(t) & DFCO Coasts", loc="left", pad=8)
+    ax_p.set_xlabel("Elapsed Time, t (s)")
+    ax_p.set_ylabel("Power (kW)")
+    ax_p.set_xlim(0, t_max)
+    ax_p.set_ylim(-3.0, 52.0)
+    ax_p.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.6, loc="upper right", ncol=1)
+    style_axis(ax_p)
+
+    # --- Panel E: Thermal Efficiency eta(t) ---
+    shade_coasts(ax_e, label_first=True)
+    eta_pg_clean = np.where(pg["Pi_kW"] > 1e-3, pg["efficiency"] * 100.0, 0.0)
+    eta_pg_clean[0] = eta_pg_clean[1]
+    eta_c90_clean = np.where(c90["Pi_kW"] > 1e-3, c90["efficiency"] * 100.0, 0.0)
+    eta_c90_clean[0] = eta_c90_clean[1]
+    eta_b50_clean = base_50["efficiency"] * 100.0
+    eta_b50_clean[0] = eta_b50_clean[1]
+
+    ax_e.step(t_b50, eta_b50_clean, where="pre", color=C_MUTED, lw=1.8, ls=":", label="Steady 50 (η = 21.9%)")
+    ax_e.step(t_c90, eta_c90_clean, where="pre", color=C_ORANGE, lw=2.1, ls="--", label="Comfort v₀=90 (η ≈ 22.0%)")
+    ax_e.step(t_pg, eta_pg_clean, where="pre", color=C_TEAL, lw=2.4, label="SciPy P&G (35.9% pulse / 0% DFCO)")
+    ax_e.annotate(
+        "High-load pulse jumps\ninto η = 35.9% island",
+        xy=(float(t_pg[5]), 35.9),
+        xytext=(505.0, 32.5),
+        fontsize=8.0, fontweight="bold", color="#0F766E",
+        arrowprops=dict(arrowstyle="->", color="#0F766E", lw=1.1, connectionstyle="arc3,rad=0.1"),
+        bbox=dict(boxstyle="round,pad=0.28", fc="#F0FDFA", ec="#99F6E4", lw=0.8),
+    )
+    ax_e.set_title("E. Engine Thermal Efficiency, η(t)", loc="left", pad=8)
+    ax_e.set_xlabel("Elapsed Time, t (s)")
+    ax_e.set_ylabel("Thermal Efficiency, η (%)")
+    ax_e.set_xlim(0, t_max)
+    ax_e.set_ylim(-1.5, 42.0)
+    ax_e.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.8, loc="lower right")
+    style_axis(ax_e)
+
+    # --- Panel F: Step & Cumulative Fuel m_f(t) ---
+    shade_coasts(ax_f)
+    ax_f.plot(t_b50, base_50["fuel_cum_kg"], color=C_MUTED, lw=1.9, ls=":", label="Cum. Steady 50 (0.2421 kg)")
+    ax_f.plot(t_c90, c90["fuel_cum_kg"], color=C_ORANGE, lw=2.2, ls="--", label="Cum. Comfort v₀=90 (0.2219 kg)")
+    ax_f.plot(t_pg, pg["fuel_cum_kg"], color=C_BLUE, lw=2.5, label="Cum. SciPy P&G (0.2246 kg)")
+    ax_f.set_title("F. Step & Cumulative Fuel Mass, m_f(t)", loc="left", pad=8)
+    ax_f.set_xlabel("Elapsed Time, t (s)")
+    ax_f.set_ylabel("Cumulative Fuel (kg)", color="#1E293B")
+    ax_f.set_xlim(0, t_max)
+    ax_f.set_ylim(0, 0.345)
+    style_axis(ax_f)
+
+    ax_f2 = ax_f.twinx()
+    t_mids = 0.5 * (t_pg[:-1] + t_pg[1:])
+    t_widths = np.diff(t_pg) * 0.72
+    step_g = pg["fuel_step_kg"][1:] * 1000.0
+    ax_f2.bar(t_mids, step_g, width=t_widths, color="#93C5FD", edgecolor=C_BLUE, alpha=0.42, lw=0.7, label="P&G step fuel (g)")
+    ax_f2.set_ylabel("P&G Step Fuel (g / 500 m)", color=C_BLUE)
+    ax_f2.tick_params(axis="y", labelcolor=C_BLUE)
+    ax_f2.set_ylim(0, 74.0)
+    ax_f2.spines["top"].set_visible(False)
+
+    h1, l1 = ax_f.get_legend_handles_labels()
+    h2, l2 = ax_f2.get_legend_handles_labels()
+    ax_f.legend(h1 + h2, l1 + l2, frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.5, loc="upper left", ncol=2)
+
+    # Title + Embedded Physics-Audit PASS Badge
+    fig.suptitle(
+        "SciPy Physical Sanity & Anti-Cheat Telemetry Verification (10 km Route vs. Time)",
+        fontsize=14.0, fontweight="bold", color="#0F172A", y=0.985,
+    )
+    ek_val = 0.0 if abs(pg_audit["delta_Ek_kJ"]) < 1e-6 else pg_audit["delta_Ek_kJ"]
+    badge_text = (
+        f"PHYSICS AUDIT: {'PASS' if pg_audit['passed'] else 'FAIL'}   |   "
+        f"Energy Conservation Residual: {pg_audit['energy_residual_J']:.2e} J (< 10⁻⁶ J)   |   "
+        f"Fake Zero-Fuel Steps: {pg_audit['positive_power_zero_fuel_steps']}/20   |   "
+        f"P&G ΔEₖ: {ek_val:.1f} kJ (v₀ = v_end = 50 km/h)   |   "
+        f"Coast Steps: {pg_audit['coast_steps']}/20 (all a < 0)"
+    )
+    fig.text(
+        0.5, 0.946, badge_text,
+        ha="center", va="center", fontsize=8.8, fontweight="bold", color="#065F46",
+        bbox=dict(boxstyle="round,pad=0.45", fc="#ECFDF5", ec="#10B981", lw=1.2),
+    )
+
+    fig.tight_layout(rect=[0, 0, 1, 0.922], h_pad=2.1, w_pad=2.3)
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_scipy_pulse_and_pareto(
+    out_path: Path,
+    opt_90: dict,
+    pg_run: dict,
+    comfort90_run: dict,
+    pareto_front: list[dict],
+):
+    """
+    2-panel flagship SciPy figure:
+      Panel A: Distance-domain Speed & Pulse/Glide phases (GCMMA vs SciPy P&G vs Comfort)
+      Panel B: Fuel Consumption vs. Travel-Time Pareto Front (Steady Cruise vs GCMMA vs SciPy)
+    """
+    pg = pg_run["telemetry"]
+    c90 = comfort90_run["telemetry"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 5.45), gridspec_kw={"width_ratios": [1.05, 1.05]})
+
+    # --- Panel A: Distance-Domain Speed & Pulse/Glide Phases ---
+    d = pg["distance_km"]
+    pulse_labeled = False
+    glide_labeled = False
+    for i in range(1, len(d)):
+        d0, d1 = float(d[i - 1]), float(d[i])
+        if pg["Pi_kW"][i] > 10.0:
+            ax1.axvspan(d0, d1, color="#FEF3C7", alpha=0.65, zorder=0, label="Pulse phase (η = 35.9%)" if not pulse_labeled else None)
+            pulse_labeled = True
+        elif pg["Pi_kW"][i] <= 1e-3:
+            ax1.axvspan(d0, d1, color="#CCFBF1", alpha=0.55, zorder=0, label="DFCO Glide (Pᵢ ≤ 0, 0 g)" if not glide_labeled else None)
+            glide_labeled = True
+
+    ax1.axhline(50.0, color=C_MUTED, lw=1.2, ls=":", label="Steady 50 km/h (0.2421 kg)")
+    ax1.plot(opt_90["distance_km"], opt_90["velocity_kmh"], color=C_PURPLE, lw=2.2, ls="-.", label=f"GCMMA v₀=90 ({opt_90['total_fuel_kg']:.4f} kg)")
+    ax1.plot(c90["distance_km"], c90["velocity_kmh"], color=C_ORANGE, lw=2.2, ls="--", label=f"Comfort v₀=90 ({c90['total_fuel_kg']:.4f} kg)")
+    ax1.plot(d, pg["velocity_kmh"], color=C_BLUE, lw=2.5, marker="o", ms=4.0, label=f"SciPy P&G v₀=50 ({pg['total_fuel_kg']:.4f} kg)")
+
+    ax1.annotate(
+        "5 periodic 2 km cycles\n(50 ↔ 109.3 km/h, ΔEₖ = 0)",
+        xy=(4.5, 109.3),
+        xytext=(5.15, 117.5),
+        fontsize=8.2, fontweight="bold", color=C_BLUE,
+        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.1, connectionstyle="arc3,rad=0.12"),
+        bbox=dict(boxstyle="round,pad=0.28", fc="#EFF6FF", ec="#93C5FD", lw=0.8),
+    )
+
+    ax1.set_title("A. Distance-Domain Speed & Pulse-and-Glide Phases", loc="left", pad=11)
+    ax1.set_xlabel("Route Distance, s (km)")
+    ax1.set_ylabel("Vehicle Speed, v (km/h)")
+    ax1.set_xlim(0, 10.1)
+    ax1.set_ylim(24, 129)
+    ax1.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.8, loc="lower center", ncol=2)
+    style_axis(ax1)
+
+    # --- Panel B: Fuel vs. Travel-Time Pareto Front ---
+    cruise_speeds = [50, 60, 70, 80, 90, 100, 110, 120]
+    c_times, c_fuels = [], []
+    for vk in cruise_speeds:
+        sc = simulate_detailed(np.zeros(N_STEPS), v0_ms=vk / 3.6, smooth=True, k=0.5)
+        c_times.append(sc["total_time_s"])
+        c_fuels.append(sc["total_fuel_kg"])
+
+    ax2.plot(c_times, c_fuels, color=C_SLATE, lw=2.0, ls="--", marker="o", ms=4.2, label="Steady Cruise (50–120 km/h)")
+    for vk, tc, fc, dx, dy in [
+        (50, c_times[0], c_fuels[0], -16, 0.014),
+        (70, c_times[2], c_fuels[2], 8, 0.012),
+        (90, c_times[4], c_fuels[4], 10, 0.010),
+        (120, c_times[-1], c_fuels[-1], 14, -0.002),
+    ]:
+        ax2.text(tc + dx, fc + dy, f"{vk} km/h", fontsize=8.0, color=C_SLATE, fontweight="bold")
+
+    p_times = [pt["total_time_s"] for pt in pareto_front]
+    p_fuels = [pt["total_fuel_kg"] for pt in pareto_front]
+    ax2.plot(p_times, p_fuels, color=C_BLUE, lw=2.6, marker="o", ms=5.8, markeredgecolor="white", markeredgewidth=0.9, zorder=5, label="SciPy Pareto Front (v₀=90)")
+
+    # Highlight key individual strategies
+    ax2.scatter(
+        [pg["total_time_s"]], [pg["total_fuel_kg"]],
+        color=C_TEAL, marker="*", s=180, edgecolors="#0F172A", linewidths=0.8, zorder=7,
+        label="SciPy P&G (v₀=50, ΔEₖ=0)",
+    )
+    ax2.scatter(
+        [opt_90["total_time_s"]], [opt_90["total_fuel_kg"]],
+        color=C_PURPLE, marker="s", s=68, edgecolors="white", linewidths=0.9, zorder=6,
+        label="GCMMA (v₀=90)",
+    )
+    ax2.scatter(
+        [c90["total_time_s"]], [c90["total_fuel_kg"]],
+        color=C_ORANGE, marker="^", s=74, edgecolors="white", linewidths=0.9, zorder=6,
+        label="Comfort-Constrained (v₀=90)",
+    )
+
+    # Callout showing P&G dominates Steady 50 in BOTH fuel and time (placed in open bottom-right space)
+    ax2.annotate(
+        "P&G dominates Steady 50\n(−7.2% fuel & −32.2% time)",
+        xy=(pg["total_time_s"] + 4.0, pg["total_fuel_kg"] - 0.002),
+        xytext=(548.0, 0.172),
+        fontsize=8.1, fontweight="bold", color="#0F766E",
+        arrowprops=dict(arrowstyle="->", color=C_TEAL, lw=1.2, connectionstyle="arc3,rad=-0.12"),
+        bbox=dict(boxstyle="round,pad=0.30", fc="#F0FDFA", ec="#5EEAD4", lw=0.9),
+    )
+
+    ax2.annotate(
+        "Eco anchor\n(w=1.0: 0.208 kg)",
+        xy=(p_times[0] - 4.0, p_fuels[0] - 0.002),
+        xytext=(338.0, 0.172),
+        fontsize=7.9, fontweight="bold", color=C_BLUE,
+        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.0, connectionstyle="arc3,rad=0.10"),
+    )
+
+    ax2.set_title("B. Fuel Consumption vs. Travel-Time Pareto Front", loc="left", pad=11)
+    ax2.set_xlabel("Total Travel Time for 10 km, T (s)")
+    ax2.set_ylabel("Total Fuel Mass, m_f (kg)")
+    ax2.set_xlim(280, 755)
+    ax2.set_ylim(0.155, 0.495)
+    ax2.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.8, loc="upper right")
+    style_axis(ax2)
+
+    # Secondary y-axis in L/100 km
+    ax2_r = ax2.twinx()
+    y0, y1 = ax2.get_ylim()
+    ax2_r.set_ylim((y0 / 0.745) * 10.0, (y1 / 0.745) * 10.0)
+    ax2_r.set_ylabel("Fuel Economy (L / 100 km)", color=C_MUTED)
+    ax2_r.tick_params(axis="y", labelcolor=C_MUTED)
+    ax2_r.spines["top"].set_visible(False)
+
+    fig.tight_layout(w_pad=2.8)
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     configure_matplotlib()
     assets_dir = REPO_ROOT / "assets"
@@ -682,22 +1045,31 @@ def main():
     assets_dir.mkdir(parents=True, exist_ok=True)
     docs_data_dir.mkdir(parents=True, exist_ok=True)
 
-    print("1/4 Running GCMMA (v0 = 50 km/h, urban entry)...")
+    print("1/5 Running GCMMA (v0 = 50 km/h, urban entry)...")
+    t0 = time.perf_counter()
     opt_solver_50 = Otimizador(make_gcmma_problem(50.0 / 3.6, a_bound=0.5), move=0.1, max_iter=45, verbose=False)
     x_opt_50 = opt_solver_50.otimizar()
+    gcmma_50_runtime = time.perf_counter() - t0
     sim_opt_50 = simulate_detailed(x_opt_50, v0_ms=50.0 / 3.6, smooth=True, k=0.5)
+    audit_gcmma_50 = audit_simulation(sim_opt_50, a_bound=0.5)
 
-    print("2/4 Running GCMMA (v0 = 90 km/h, highway-to-optimal deceleration)...")
+    print("2/5 Running GCMMA (v0 = 90 km/h, highway-to-optimal deceleration)...")
+    t0 = time.perf_counter()
     opt_solver_90 = Otimizador(make_gcmma_problem(90.0 / 3.6, a_bound=0.5), move=0.1, max_iter=45, verbose=False)
     x_opt_90 = opt_solver_90.otimizar()
+    gcmma_90_runtime = time.perf_counter() - t0
     sim_opt_90 = simulate_detailed(x_opt_90, v0_ms=90.0 / 3.6, smooth=True, k=0.5)
+    audit_gcmma_90 = audit_simulation(sim_opt_90, a_bound=0.5)
 
-    print("3/4 Evaluating constant-speed cruise baselines (50, 70, 90, 110, 120 km/h)...")
+    print("3/5 Evaluating constant-speed cruise baselines (50, 70, 90, 110, 120 km/h)...")
     baselines = {}
     for v_kmh in [50, 70, 90, 110, 120]:
         baselines[str(v_kmh)] = simulate_detailed(np.zeros(N_STEPS), v0_ms=v_kmh / 3.6, smooth=True, k=0.5)
 
-    print("\n--- Verified Optimization Summary (10 km Route) ---")
+    print("4/5 Running SciPy unconstrained optimization & verification benchmark...")
+    scipy_studies = run_all_scipy_studies(verbose=True)
+
+    print("\n--- Verified GCMMA Summary (10 km Route) ---")
     for label, sim in [
         ("Baseline 120 km/h", baselines["120"]),
         ("Baseline  90 km/h", baselines["90"]),
@@ -711,20 +1083,66 @@ def main():
             f"({sim['l_per_100km']:.2f} L/100km) | Time: {sim['total_time_s']:.1f} s | "
             f"v_end: {sim['velocity_kmh'][-1]:.1f} km/h"
         )
-    print(f"  GCMMA (v0=50) iters: {opt_solver_50.n_iter}, max violation: {opt_solver_50.violacao:.2e}")
-    print(f"  GCMMA (v0=90) iters: {opt_solver_90.n_iter}, max violation: {opt_solver_90.violacao:.2e}")
+    print(f"  GCMMA (v0=50) iters: {opt_solver_50.n_iter}, runtime: {gcmma_50_runtime:.3f}s, max violation: {opt_solver_50.violacao:.2e}, audit pass: {audit_gcmma_50['passed']}")
+    print(f"  GCMMA (v0=90) iters: {opt_solver_90.n_iter}, runtime: {gcmma_90_runtime:.3f}s, max violation: {opt_solver_90.violacao:.2e}, audit pass: {audit_gcmma_90['passed']}")
 
-    print("\n4/4 Rendering figures and exporting docs/data/simulation_results.json...")
+    print("\n5/5 Rendering figures and exporting docs/data/simulation_results.{json,js}...")
     build_hero_banner_svg(assets_dir / "hero_banner.svg", sim_opt_90, baselines["90"])
-    plot_gear_smoothing_and_efficiency_map(assets_dir / "gear_smoothing_and_efficiency_map.png", sim_opt_90)
+    plot_gear_smoothing_and_efficiency_map(
+        assets_dir / "gear_smoothing_and_efficiency_map.png",
+        sim_opt_90,
+        scipy_studies["scipy_pulse_glide_50"]["telemetry"],
+    )
     plot_vehicle_dynamics_dashboard(assets_dir / "vehicle_dynamics_dashboard.png", sim_opt_50, sim_opt_90, baselines)
     plot_gcmma_convergence(assets_dir / "gcmma_convergence.png", opt_solver_90.historico, opt_solver_50.historico)
+    plot_scipy_verification_dashboard(
+        assets_dir / "scipy_verification_dashboard.png",
+        scipy_studies["scipy_pulse_glide_50"],
+        scipy_studies["scipy_comfort_90"],
+        baselines["50"],
+    )
+    plot_scipy_pulse_and_pareto(
+        assets_dir / "scipy_pulse_and_pareto.png",
+        sim_opt_90,
+        scipy_studies["scipy_pulse_glide_50"],
+        scipy_studies["scipy_comfort_90"],
+        scipy_studies["pareto_front"],
+    )
 
     def to_json_safe(sim):
         return {
             k: ([round(float(x), 5) for x in v] if isinstance(v, np.ndarray) else round(float(v), 5))
             for k, v in sim.items()
         }
+
+    def serialize_scipy_run(run: dict) -> dict:
+        out = {}
+        for k, v in run.items():
+            if k == "telemetry":
+                out[k] = to_json_safe(v)
+            elif k == "audit":
+                out[k] = {ak: (bool(av) if isinstance(av, (bool, np.bool_)) else int(av) if isinstance(av, (int, np.integer)) else float(av)) for ak, av in v.items()}
+            elif isinstance(v, (np.floating, float)):
+                out[k] = round(float(v), 6)
+            elif isinstance(v, (np.integer, int)):
+                out[k] = int(v)
+            else:
+                out[k] = v
+        return out
+
+    def serialize_pareto(pts: list[dict]) -> list[dict]:
+        serialized = []
+        for pt in pts:
+            item = {}
+            for k, v in pt.items():
+                if k == "audit":
+                    item[k] = {ak: (bool(av) if isinstance(av, (bool, np.bool_)) else int(av) if isinstance(av, (int, np.integer)) else float(av)) for ak, av in v.items()}
+                elif isinstance(v, (np.floating, float)):
+                    item[k] = round(float(v), 5)
+                else:
+                    item[k] = v
+            serialized.append(item)
+        return serialized
 
     export_payload = {
         "vehicle": "Toyota Yaris (2013 benchmark params)",
@@ -735,19 +1153,34 @@ def main():
         "gcmma_v0_50": {
             "telemetry": to_json_safe(sim_opt_50),
             "n_iter": int(opt_solver_50.n_iter),
+            "runtime_s": round(float(gcmma_50_runtime), 4),
+            "avg_speed_kmh": round(float((TOTAL_DIST / sim_opt_50["total_time_s"]) * 3.6), 3),
             "max_violation": float(opt_solver_50.violacao),
+            "audit": audit_gcmma_50,
             "history_f": [None if val >= 1e9 else round(float(val), 6) for val in opt_solver_50.historico["f"]],
             "history_viol": [round(float(val), 8) for val in opt_solver_50.historico["violacao"]],
         },
         "gcmma_v0_90": {
             "telemetry": to_json_safe(sim_opt_90),
             "n_iter": int(opt_solver_90.n_iter),
+            "runtime_s": round(float(gcmma_90_runtime), 4),
+            "avg_speed_kmh": round(float((TOTAL_DIST / sim_opt_90["total_time_s"]) * 3.6), 3),
             "max_violation": float(opt_solver_90.violacao),
+            "audit": audit_gcmma_90,
             "history_f": [None if val >= 1e9 else round(float(val), 6) for val in opt_solver_90.historico["f"]],
             "history_viol": [round(float(val), 8) for val in opt_solver_90.historico["violacao"]],
         },
         "baselines": {k: to_json_safe(v) for k, v in baselines.items()},
+        "scipy_pulse_glide_50": serialize_scipy_run(scipy_studies["scipy_pulse_glide_50"]),
+        "scipy_comfort_50": serialize_scipy_run(scipy_studies["scipy_comfort_50"]),
+        "scipy_comfort_90": serialize_scipy_run(scipy_studies["scipy_comfort_90"]),
+        "scipy_slsqp_90": serialize_scipy_run(scipy_studies["scipy_slsqp_90"]),
+        "scipy_trust_constr_90": serialize_scipy_run(scipy_studies["scipy_trust_constr_90"]),
+        "pareto_front": serialize_pareto(scipy_studies["pareto_front"]),
     }
+    if "scipy_slsqp_90_multistart" in scipy_studies:
+        export_payload["scipy_slsqp_90_multistart"] = serialize_scipy_run(scipy_studies["scipy_slsqp_90_multistart"])
+
     json_str = json.dumps(export_payload, indent=2)
     (docs_data_dir / "simulation_results.json").write_text(json_str, encoding="utf-8")
     (docs_data_dir / "simulation_results.js").write_text(f"window.SIM_DATA = {json_str};\n", encoding="utf-8")

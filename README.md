@@ -22,7 +22,7 @@ This repository presents an end-to-end **Nonlinear Engineering Optimization** st
 - **From-Scratch GCMMA Engine:** Implements Svanberg (1987) / Zillober (1993) adaptive moving asymptotes, convex separable dual subproblems, and artificial-variable constraint relaxation—modular enough to solve three distinct engineering problems in the [published report](docs/ONLE_2026_GCMMA_Report.pdf) (vehicle fuel consumption, dental prosthesis lifespan, and 2D truss topology optimization).
 - **Dimensional-Analysis Bug Fix in the Literature:** Identified and corrected a missing velocity multiplier in Equation (12) of Ben-Chaim, Shmerling & Kuperman (*Energies*, 2013), where the inertial term summed Force ($\text{N}$) directly with Power ($\text{W}$), verified via `pint` physical-unit enforcement.
 - **Differentiable Gearbox Surrogate:** Replaced discrete 5-speed step ratios with smooth hyperbolic-tangent (`tanh`) blending functions so finite-difference gradients remain continuous across shift thresholds.
-- **Honest Solver Diagnostics:** Quantifies why smooth gradient-based NLP still struggles on piecewise non-convex ICE gearboxes—and when smooth GCMMA is vs. isn't the right engineering tool.
+- **Honest Solver Diagnostics & SciPy Verification:** Benchmarks the custom GCMMA engine against unconstrained multi-start SciPy `SLSQP` and `trust-constr` (`scipy_benchmark.py`), proving energy-conserving Pulse-and-Glide discovery, comfort-constrained bounds, and the full fuel-vs-time Pareto frontier.
 
 ---
 
@@ -47,9 +47,14 @@ This repository presents an end-to-end **Nonlinear Engineering Optimization** st
 
 ### 2. Smooth Gearbox Surrogate & 2D Engine Efficiency Map
 
-Discrete 5-speed shift thresholds introduce jump discontinuities in engine speed $n_i$ and available power $P_e(n_i)$. Blending gear ratios with smooth `tanh` sigmoids restores differentiability while exposing the engine's actual operating trajectory across the $\eta(\text{RPM}, P_i/P_e)$ thermal-efficiency surface:
+Discrete 5-speed shift thresholds introduce jump discontinuities in engine speed $n_i$ and available power $P_e(n_i)$. Blending gear ratios with smooth `tanh` sigmoids restores differentiability while exposing where each driving strategy operates on the $\eta(\text{RPM}, P_i/P_e)$ thermal-efficiency surface:
 
 ![Gearbox Surrogate and 2D Engine Efficiency Map](assets/gear_smoothing_and_efficiency_map.png)
+
+*How to read Panel B:*
+- **White dashed curve — Steady cruise ($a = 0$, 50 → 120 km/h):** Reference road-load locus across constant speeds. Its **zig-zags** mark upshifts (3rd → 4th → 5th gear), where each higher gear drops engine RPM while raising the load ratio $P_i / P_e$.
+- **Orange circles — Custom GCMMA ($v_0 = 90\text{ km/h}$):** Powered steps remain clustered along the low-load cruise region ($\sim 12\text{–}21\%$ load, $\eta \approx 22\%$).
+- **Red-pink diamonds — SciPy Pulse-and-Glide ($v_0 = 50\text{ km/h}$):** High-load acceleration pulses leap straight up into the bright-yellow efficiency island (**69.3% load, $\eta = 35.9\%$**, just below the $37.3\%$ peak), paired with zero-fuel coasting segments between pulses.
 
 ---
 
@@ -87,6 +92,56 @@ The animations below (available in full HD inside [`docs/index.html`](docs/index
 ### 4. Solver Convergence & Feasibility History
 
 ![Custom GCMMA Convergence and Constraint Violation History](assets/gcmma_convergence.png)
+
+---
+
+## Beyond Course Constraints: Unconstrained SciPy `SLSQP`, Verification & Pareto Analysis
+
+The course deliverable required building a custom GCMMA solver from scratch with conservative acceleration limits ($|a| \le 0.5\text{ m/s}^2$). To probe the true thermodynamic optimum of the exact same Toyota Yaris 10 km analytical model, [`scipy_benchmark.py`](scipy_benchmark.py) lifts that restriction and benchmarks SciPy's `SLSQP` (zero-start, multi-start, comfort-constrained, and multi-objective) alongside `trust-constr`—paired with a strict physics audit on every run.
+
+### Pulse-and-Glide Discovery & Fuel–Time Pareto Front
+
+![SciPy Pulse-and-Glide vs Comfort-Constrained and Fuel-Time Pareto Front](assets/scipy_pulse_and_pareto.png)
+
+- **Periodic Pulse-and-Glide ($v_0 = 50\text{ km/h}$):** Multi-start `SLSQP` discovers **5 identical 2 km cycles** ($50.0 \to 109.3 \to 85.4 \to 62.2 \to 50.0\text{ km/h}$) with zero net kinetic-energy change ($\Delta E_k = 0.0\text{ kJ}$). Each 500 m acceleration pulse demands $P_i = 26.47\text{ kW}$ (69.3% load, $\eta = 35.9\%$), followed by zero-fuel coasting ($a = -0.359,\,-0.264\text{ m/s}^2$). Remarkably, this **strictly dominates steady 50 km/h cruise** in both objectives: **−7.2% fuel** (`0.2246 kg` vs. `0.2421 kg`) and **−32.2% travel time** (`487.9 s` vs. `720.0 s`).
+- **Fuel vs. Travel-Time Pareto Front ($v_0 = 90\text{ km/h}$):** Sweeping $w_{\text{fuel}} \in [0, 1]$ yields 8 non-dominated feasible solutions spanning from the eco anchor (`0.2079 kg` / `2.79 L/100 km` in `516.2 s`) to the minimum-time anchor (`0.4555 kg` / `6.11 L/100 km` in `302.1 s`). At $w_{\text{fuel}} = 0.70$, the trajectory uses `0.2387 kg` (`3.20 L/100 km`) in `408.9 s`—cutting fuel by **32.8%** relative to steady 90 km/h cruise (`0.3552 kg`, `400.0 s`) for only **+8.9 s** (+2.2%) of travel time.
+
+### Anti-Cheat Physical Sanity & Telemetry Verification
+
+Whenever an optimizer beats a steady lower-bound baseline, the first question is whether it exploited a numerical loophole (fake zero-fuel steps, violated power limits, or drained initial kinetic energy). The 3×2 telemetry audit below verifies every vehicle state over elapsed time $t$:
+
+![SciPy Physical Sanity and Car Conditions Verification Dashboard](assets/scipy_verification_dashboard.png)
+
+Every run in `scipy_benchmark.py` passes `audit_simulation()` with **100% physical fidelity**:
+- **Exact Energy Conservation:** Maximum residual $|\sum_{P_i>0} P_i \cdot 1000\,\Delta t - \sum m_f H_L \eta|$ is **$9.31 \times 10^{-10}\text{ J}$** across all scenarios (well below the $10^{-6}\text{ J}$ threshold).
+- **Zero Fake Zero-Fuel Glitches:** `positive_power_zero_fuel_steps = 0` on every run—zero fuel occurs strictly during legitimate Deceleration Fuel Cut-Off (DFCO) coast segments where $P_i \le 0$ and $a < 0$ (10/20 steps in Pulse-and-Glide).
+- **Zero Stolen Kinetic Energy on Periodic Run:** `scipy_pulse_glide_50` starts and finishes at exactly $v_0 = v_{\text{end}} = 50.0\text{ km/h}$ ($\Delta E_k = -1.18 \times 10^{-10}\text{ kJ}$), whereas $v_0 = 90\text{ km/h}$ runs legitimately harvest $\Delta E_k = -234.5\text{ kJ}$ of initial kinetic energy while decelerating to $50\text{ km/h}$.
+- **Strict Feasibility:** Speed ($50\text{–}120\text{ km/h}$), RPM ($1000\text{–}6000\text{ rpm}$), available engine power ($P_i \le P_e$), and acceleration/jerk limits hold with $\le 5.6 \times 10^{-13}$ maximum violation.
+
+### GCMMA vs. SciPy Solver Showdown
+
+All benchmarks use the identical 10 km Toyota Yaris model ($N = 20$, $\Delta s = 500\text{ m}$):
+
+| Scenario & Solver | Fuel (kg) | Consumption (L/100 km) | Travel Time (s) | Avg Speed (km/h) | $\Delta E_k$ (kJ) | Max Viol. | Runtime (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Baseline Steady Cruise — 90 km/h *(ref.)* | 0.3552 | 4.77 | 400.0 | 90.0 | 0.0 | 0.00 | — |
+| Baseline Steady Cruise — 50 km/h *(lower bound)* | 0.2421 | 3.25 | 720.0 | 50.0 | 0.0 | 0.00 | — |
+| **Custom GCMMA** ($v_0 = 90$, $\lvert a \rvert \le 0.5$) | 0.2810 | 3.77 | 525.0 | 68.6 | −175.0 | 0.00 | 3.861 |
+| **Custom GCMMA** ($v_0 = 50$, $\lvert a \rvert \le 0.5$) | 0.2552 | 3.42 | 659.6 | 54.6 | +3.7 | 0.00 | 3.968 |
+| **SciPy `trust-constr`** ($v_0 = 90$, zero-start) | 0.2317 | 3.11 | 583.4 | 61.7 | −229.0 | 0.00 | 0.894 |
+| **SciPy `SLSQP` Comfort** ($v_0 = 50$, $\lvert a \rvert \le 0.30, \lvert \Delta a \rvert \le 0.25$) | 0.2421 | 3.25 | 720.0 | 50.0 | 0.0 | 0.00 | 0.002 |
+| **SciPy `SLSQP` Comfort** ($v_0 = 90$, $\lvert a \rvert \le 0.30, \lvert \Delta a \rvert \le 0.25$) | 0.2219 | 2.98 | 701.8 | 51.3 | −234.5 | 0.00 | 0.037 |
+| **SciPy `SLSQP` Coast-Down** ($v_0 = 90$, zero-start, $\lvert a \rvert \le 2.0$) | 0.2219 | 2.98 | 701.8 | 51.3 | −234.5 | 0.00 | 0.032 |
+| **SciPy `SLSQP` Pulse-and-Glide** ($v_0 = 50$, multi-start) | **0.2246** | **3.01** | **487.9** | **73.8** | **0.0** | $5.6 \times 10^{-13}$ | **0.030** |
+| **SciPy `SLSQP` Multi-Start** ($v_0 = 90$, $\lvert a \rvert \le 2.0$) | **0.2079** | **2.79** | **516.2** | **69.7** | **−234.5** | $3.8 \times 10^{-13}$ | **0.092** |
+
+### Thermodynamic & Real-World Conclusions
+
+1. **Why zero-start gradient solvers stay trapped at 50 km/h ($\eta \approx 22\%$):** At steady 50 km/h, the engine runs at only ~9% load and ~22% thermal efficiency. Because small local acceleration perturbations increase aerodynamic drag ($P_{\text{aero}} \propto v^3$) faster than they raise efficiency, zero-initialized gradient methods settle in the steady-cruise local minimum.
+2. **How multi-start `SLSQP` unlocks the 36% efficiency island:** Seeding periodic pulse/sawtooth guesses lets `SLSQP` cross the non-convex barrier into the 5×2 km Pulse-and-Glide basin—operating the engine at 69.3% load ($\eta = 35.9\%$) during short bursts and cutting fuel completely during DFCO glides, saving both fuel (−7.2%) and time (−32.2%) over steady 50 km/h.
+3. **What happens under realistic comfort limits:** Enforcing smooth passenger comfort ($|a| \le 0.30\text{ m/s}^2$, $|\Delta a| \le 0.25\text{ m/s}^2$) caps engine load below 26%, preventing the ICE from reaching the 36% island. Consequently, `comfort_50` stays at steady 50 km/h (`0.2421 kg`), while `comfort_90` achieves a smooth, practical coast-down to `0.2219 kg` (`2.98 L/100 km`, −37.5% vs. 90 km/h cruise, with $\max |a| = 0.281\text{ m/s}^2$ and $\max |\Delta a| = 0.151\text{ m/s}^2$).
+4. **Honest real-world caveats:** Oscillating between 50 and 109.3 km/h every 2 km is impractical in traffic and uncomfortable for passengers. Furthermore, the analytical model idealizes DFCO/neutral gliding as zero fuel without accounting for clutch disengagement, engine-braking pumping losses, or accessory loads.
+5. **Direct bridge to Hybrid e-CVT powertrains:** Pulse-and-Glide reveals *why* series-parallel hybrids (such as Toyota's Hybrid Synergy Drive with an e-CVT) achieve dramatic real-world efficiency gains: instead of oscillating vehicle speed to move the ICE into its ~36% island, the hybrid decouples engine speed and load from the wheels using an electric buffer—cycling the engine near peak thermal efficiency while holding smooth, constant road speed.
 
 ---
 
@@ -151,6 +206,7 @@ Oleng_trabalho/
 ├── main.py                              # Main GCMMA fuel optimization runner (Toyota Yaris)
 ├── gcmma_simples.py                     # Custom from-scratch GCMMA optimizer (Svanberg / Zillober)
 ├── analytic_formulation.py              # Pint unit-verified analytical powertrain physics
+├── scipy_benchmark.py                   # Unconstrained SciPy (SLSQP / trust-constr), Pareto & physics audit
 ├── requirements.txt                     # Python dependencies
 ├── scripts/
 │   └── generate_figures.py              # Reproducible figure & telemetry JSON/JS generator
@@ -159,6 +215,8 @@ Oleng_trabalho/
 │   ├── vehicle_dynamics_dashboard.png   # 2×2 telemetry & baseline comparison dashboard
 │   ├── gear_smoothing_and_efficiency_map.png
 │   ├── gcmma_convergence.png            # Objective & constraint-violation convergence
+│   ├── scipy_pulse_and_pareto.png       # Pulse-and-Glide vs Comfort & Fuel–Time Pareto front
+│   ├── scipy_verification_dashboard.png # 3×2 physical sanity & anti-cheat verification dashboard
 │   └── media/*.gif                      # Lightweight inline animations for README
 ├── docs/                                # GitHub Pages root (serve directly from /docs)
 │   ├── index.html                       # Self-contained interactive portfolio showcase
@@ -184,7 +242,10 @@ pip install -r requirements.txt
 # 2. Run the main Toyota Yaris GCMMA optimization
 python main.py
 
-# 3. Regenerate all publication-grade figures and interactive showcase data
+# 3. Run the unconstrained SciPy (SLSQP / trust-constr), Pareto & physics audit benchmark
+python scipy_benchmark.py
+
+# 4. Regenerate all publication-grade figures and interactive showcase data
 python scripts/generate_figures.py
 ```
 
