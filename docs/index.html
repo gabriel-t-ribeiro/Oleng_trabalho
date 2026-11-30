@@ -1619,7 +1619,7 @@
 
     function drawGearCanvas(state) {
       const { ctx, w, h } = setupHiDPI(gearCanvas);
-      const pad = { l: 48, r: 18, t: 18, b: 36 };
+      const pad = { l: 56, r: 18, t: 18, b: 36 };
       const plotW = w - pad.l - pad.r;
       const plotH = h - pad.t - pad.b;
       const mapX = (v) => pad.l + ((v - 5) / 125) * plotW;
@@ -1650,11 +1650,34 @@
         ctx.fillText(v, x, h - pad.b + 16);
       });
 
+      // Shift-threshold badges along bottom of dashed shift lines
+      ctx.font = "600 10px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = cssVar("--text-soft");
+      const shiftY = mapY(0.58);
+      [
+        { v: 20, label: "1→2" },
+        { v: 40, label: "2→3" },
+        { v: 60, label: "3→4" },
+        { v: 80, label: "4→5" },
+      ].forEach(({ v, label }) => {
+        ctx.fillText(label, mapX(v) + 4, shiftY);
+      });
+
       // Axis labels
       ctx.fillStyle = cssVar("--text-muted");
       ctx.font = "600 11px Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Vehicle Speed v (km/h)", pad.l + plotW / 2, h - 6);
+
+      ctx.save();
+      ctx.translate(14, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = cssVar("--text-muted");
+      ctx.font = "600 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Gear Ratio ξₙ", 0, 0);
+      ctx.restore();
 
       // Discrete step line
       ctx.strokeStyle = cssVar("--text-soft");
@@ -1677,6 +1700,23 @@
         if (v === 5) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
+
+      // Gear plateau labels
+      ctx.font = "600 10.5px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = cssVar("--text-muted");
+      [
+        { v: 11, g: 3.5, label: "1st (3.5)" },
+        { v: 30, g: 2.1, label: "2nd (2.1)" },
+        { v: 50, g: 1.4, label: "3rd (1.4)" },
+        { v: 70, g: 1.0, label: "4th (1.0)" },
+        { v: 108, g: 0.8, label: "5th (0.8)" },
+      ].forEach(({ v, g, label }) => {
+        const x = mapX(v);
+        const y = mapY(g);
+        const yLabel = (g === 3.5 && y - pad.t < 14) ? y + 14 : y - 7;
+        ctx.fillText(label, x, yLabel);
+      });
 
       // Current operating point
       const cx = mapX(state.vKmh);
