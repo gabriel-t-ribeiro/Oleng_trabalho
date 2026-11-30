@@ -507,31 +507,79 @@
     .map-toggles {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.42rem;
+      align-items: center;
+      gap: 0.45rem;
       margin-bottom: 0.75rem;
+    }
+    .toggles-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-soft);
+      margin-right: 0.15rem;
     }
     .toggle-pill {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-      padding: 0.32rem 0.7rem;
+      gap: 0.42rem;
+      padding: 0.36rem 0.78rem;
       border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-subtle);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-elevated);
       color: var(--text-muted);
       font-family: inherit;
-      font-size: 0.77rem;
+      font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
     }
-    .toggle-pill:hover { color: var(--text); border-color: var(--primary); }
+    .toggle-pill:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--primary);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.10);
+    }
+    .toggle-pill:active:not(:disabled) { transform: translateY(0); }
     .toggle-pill[aria-pressed="true"] {
       background: var(--primary-soft);
       border-color: var(--primary);
       color: var(--text);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 18%, transparent);
+    }
+    .toggle-pill[aria-pressed="false"] {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--text-soft);
     }
     .toggle-pill:disabled { opacity: 0.48; cursor: not-allowed; }
+    .pill-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      line-height: 1;
+      font-weight: 800;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .toggle-pill[aria-pressed="true"] .pill-check {
+      background: var(--primary);
+      color: #ffffff;
+      border: 1px solid var(--primary);
+    }
+    :root[data-theme="dark"] .toggle-pill[aria-pressed="true"] .pill-check {
+      color: #06213f;
+    }
+    .toggle-pill[aria-pressed="false"] .pill-check {
+      background: transparent;
+      color: var(--text-soft);
+      border: 1.5px solid var(--border-strong);
+    }
     .pill-dot {
       display: inline-block;
       width: 9px;
@@ -540,6 +588,59 @@
       flex-shrink: 0;
     }
     .pill-dot.diamond { border-radius: 2px; transform: rotate(45deg); width: 8px; height: 8px; }
+
+    /* Historical Evidence Figures in #engineering */
+    .evidence-fig {
+      margin: 0;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .evidence-fig img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+    .evidence-fig figcaption {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .evidence-fig figcaption strong { color: var(--text); }
+
+    /* SciPy Card 3 asymmetric 2-col layout */
+    .scipy-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+      gap: 1.15rem;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .scipy-split { grid-template-columns: 1fr; }
+    }
+    .canvas-wrap.conv-h { height: 365px; }
+    .canvas-wrap.pareto-h { height: 425px; }
+    .eff-mini-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      margin-bottom: 0.55rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .eff-mini-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
 
     .eff-colorbar {
       display: flex;
@@ -741,8 +842,8 @@
         <a href="#sandbox">GCMMA Sandbox</a>
         <a href="#videos">Video Gallery</a>
         <a href="#results">10 km Results</a>
-        <a href="#scipy">SciPy Study</a>
         <a href="#engineering">Eq. 12 &amp; Report</a>
+        <a href="#scipy">SciPy Study</a>
       </nav>
       <div class="nav-actions">
         <button id="themeToggle" class="btn btn-sm" type="button" aria-label="Toggle light and dark theme">Theme</button>
@@ -766,7 +867,7 @@
       <div class="hero-cta">
         <a class="btn btn-primary" href="#lab">Explore Interactive Lab</a>
         <a class="btn" href="ONLE_2026_GCMMA_Report.pdf" target="_blank" rel="noopener">Read Full Report (PDF)</a>
-        <a class="btn" href="https://doi.org/10.48528/48c3-x460" target="_blank" rel="noopener">Published DOI</a>
+        <a class="btn" href="https://doi.org/10.48528/48c3-x460" target="_blank" rel="noopener">Published DOI (pp. 79–87)</a>
         <a class="btn" href="https://github.com/gabriel-t-ribeiro/Oleng_trabalho" target="_blank" rel="noopener">View Source Code</a>
       </div>
 
@@ -788,8 +889,8 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Published Monograph</div>
-          <div class="kpi-value" style="font-size: 1.2rem; padding-top: 0.25rem;">10.48528/48c3-x460</div>
-          <div class="kpi-sub">Vehicle Fuel · Dental Prosthesis · Truss Benchmark</div>
+          <div class="kpi-value" style="font-size: 1.15rem; padding-top: 0.25rem;">10.48528/48c3-x460</div>
+          <div class="kpi-sub">pp. 79–87 · Vehicle Fuel · Dental Prosthesis · Truss</div>
         </div>
       </div>
 
@@ -875,17 +976,21 @@
           </div>
 
           <div class="map-toggles" role="group" aria-label="Efficiency map overlays">
+            <span class="toggles-label">Toggle map layers:</span>
             <button id="togCruise" class="toggle-pill" type="button" aria-pressed="true">
+              <span class="pill-check" aria-hidden="true">✓</span>
               <span class="pill-dot" style="background: #ffffff; border: 1.5px dashed #475569;"></span>
               Steady Cruise (a=0)
             </button>
-            <button id="togGcmma" class="toggle-pill" type="button" aria-pressed="false">
+            <button id="togGcmma" class="toggle-pill" type="button" aria-pressed="true">
+              <span class="pill-check" aria-hidden="true">✓</span>
               <span class="pill-dot" style="background: #38bdf8; border: 1px solid #0f172a;"></span>
-              + GCMMA (v₀=90)
+              GCMMA (v₀=90)
             </button>
-            <button id="togScipy" class="toggle-pill" type="button" aria-pressed="false">
+            <button id="togScipy" class="toggle-pill" type="button" aria-pressed="true">
+              <span class="pill-check" aria-hidden="true">✓</span>
               <span class="pill-dot diamond" style="background: #e11d48; border: 1px solid #ffffff;"></span>
-              + SciPy Pulse-and-Glide
+              SciPy Pulse-and-Glide
             </button>
           </div>
 
@@ -1063,26 +1168,103 @@
     </div>
   </section>
 
-  <!-- Section 5: Beyond Course Constraints — SciPy SLSQP, Verification & Pareto Analysis -->
+  <!-- Section 5: Engineering Deep-Dive, Historical GCMMA Failure Evidence & Published Paper -->
+  <section id="engineering">
+    <div class="container">
+      <span class="section-eyebrow">Engineering Analysis &amp; Publication</span>
+      <h2 class="section-title">Dimensional-Analysis Fix &amp; Solver Reflections</h2>
+      <p class="section-lead">
+        Two technical insights separate this project from a routine coursework script: catching a subtle unit bug in the
+        reference literature and honestly diagnosing the fundamental mismatch between smooth NLP and discrete ICE gearboxes.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">1. Equation (12) Dimensional-Analysis Correction</h3>
+          <p class="card-sub" style="margin-bottom: 0.65rem;">Ben-Chaim, Shmerling &amp; Kuperman, <em>Energies</em> 6(1), 2013</p>
+          <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 0;">
+            In the published derivation, the inertial acceleration term omits multiplication by velocity <em>v(t)</em>,
+            summing <strong>Force [N]</strong> directly with <strong>Power [W]</strong>:
+          </p>
+          <div class="eq-box err">
+            $$P_i = \frac{1}{\eta_T}\!\left(m_v g f_r \frac{v}{3.6} + \tfrac{1}{2}\rho_a C_D A_f \left(\tfrac{v}{3.6}\right)^3 + \color{#dc2626}{m_v \gamma_m a(t)}\right)$$
+          </div>
+          <p style="font-size: 0.88rem; color: var(--text-muted);">
+            Using <code>pint</code> dimensional verification in <code>analytic_formulation.py</code> caught the mismatch
+            and enforced SI-consistent power across all three terms:
+          </p>
+          <div class="eq-box ok">
+            $$P_i = \frac{1}{\eta_T}\!\left(m_v g f_r + \tfrac{1}{2}\rho_a C_D A_f v^2 + \color{#059669}{m_v \gamma_m a}\right)\cdot v \quad [\text{W}]$$
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">2. Honest Conclusion: Smooth NLP vs. Discrete Gearboxes</h3>
+          <p class="card-sub" style="margin-bottom: 0.7rem;">Key finding from Section 7.1 &amp; Section 8 of the published report (pp. 79–87)</p>
+          <ul style="margin: 0; padding-left: 1.15rem; font-size: 0.9rem; color: var(--text-muted); display: grid; gap: 0.65rem;">
+            <li>
+              <strong>Piecewise-discontinuous physics:</strong> Discrete 5-speed gear ratios create jump discontinuities in RPM and available power <em>Pₑ</em>, silently breaking finite-difference sensitivities.
+            </li>
+            <li>
+              <strong>Smoothing isn't a silver bullet:</strong> Even with smooth <code>tanh</code> gear blending, the resulting landscape remains sharply non-convex around shift thresholds—causing GCMMA to oscillate before settling into local minima (notice the <em>v₀ = 50 km/h</em> run temporarily climbing toward 64 km/h).
+            </li>
+            <li>
+              <strong>Right solver for the right physics:</strong> Without a travel-time penalty, fuel minimization trivially drives toward <em>v</em><sub>min</sub> = 50 km/h. Smooth GCMMA excels on continuous problems (single-gear EV powertrains, dental prosthesis design, and truss topology optimization—all solved with the exact same <code>gcmma_simples.py</code> engine in the full report), whereas ICE gear-shift co-optimization calls for MINLP, Dynamic Programming, or hybrid heuristics.
+            </li>
+          </ul>
+          <div style="margin-top: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.6rem;">
+            <a class="btn btn-primary btn-sm" href="ONLE_2026_GCMMA_Report.pdf" target="_blank" rel="noopener">Download Full Report PDF</a>
+            <a class="btn btn-sm" href="https://doi.org/10.48528/48c3-x460" target="_blank" rel="noopener">DOI: 10.48528/48c3-x460 (pp. 79–87)</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historical Coursework Evidence Card -->
+      <div class="card" style="margin-top: 1.15rem;">
+        <div class="card-header" style="margin-bottom: 0.85rem;">
+          <div>
+            <h3 class="card-title">Original Coursework Evidence: Why Discrete ICE Gears Broke GCMMA</h3>
+            <p class="card-sub">Archived convergence plots from the discrete-gearbox coursework runs — directly motivating the unconstrained SciPy study below</p>
+          </div>
+          <span class="badge badge-warn">Coursework Diagnostic Archive</span>
+        </div>
+        <div class="grid-2">
+          <figure class="evidence-fig">
+            <img src="media/historical_gcmma_failure_1.png" alt="Historical GCMMA convergence plot 1 showing 1e10 penalty spikes and 10^5 to 10^7 constraint violations" loading="lazy" />
+            <figcaption>
+              <strong>Run 1 — Penalty Spikes (<code>1e10</code>) &amp; Constraint Blow-up:</strong> Across discrete gear-shift boundaries, finite-difference sensitivities explode, triggering <code>1e10</code> objective penalty spikes and <code>10⁵–10⁷</code> constraint-violation oscillations that destabilize GCMMA's moving asymptotes.
+            </figcaption>
+          </figure>
+          <figure class="evidence-fig">
+            <img src="media/historical_gcmma_failure_2.png" alt="Historical GCMMA convergence plot 2 showing persistent non-convergence and 10^5 to 10^7 violations on discrete gears" loading="lazy" />
+            <figcaption>
+              <strong>Run 2 — Persistent Non-Convergence on Discrete Gears:</strong> Even under conservative damping, step discontinuities in engine speed $n_i$ and available power $P_e$ leave GCMMA trapped in <code>10⁵–10⁷</code> infeasible oscillations — the empirical evidence behind discarding GCMMA for discrete ICE gearboxes and testing unconstrained SQP next.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Beyond Course Constraints — SciPy SLSQP, Verification, Convergence & Pareto Analysis -->
   <section id="scipy">
     <div class="container">
       <span class="section-eyebrow">Unconstrained Benchmark &amp; Physics Audit</span>
-      <h2 class="section-title">Beyond Course Constraints: SciPy SLSQP, Verification &amp; Pareto Analysis</h2>
+      <h2 class="section-title">Beyond Course Constraints: SciPy SLSQP, Verification, Convergence &amp; Pareto</h2>
       <p class="section-lead">
-        To benchmark our custom GCMMA engine without coursework solver restrictions, we solved the exact same 10 km Toyota Yaris model
+        Lifting the coursework restriction to a custom GCMMA solver, we solved the exact same 10 km Toyota Yaris model
         with multi-start <code>scipy.optimize.minimize</code> (<code>SLSQP</code> &amp; <code>trust-constr</code>) and audited every trajectory for exact energy
         conservation, legitimate zero-fuel DFCO coasting, and zero constraint violations.
       </p>
 
-      <!-- Interactive 3-Tab Canvas Viewer -->
+      <!-- Card 1: Physical Verification — Car Conditions over Time -->
       <div class="card">
         <div class="card-header" style="margin-bottom: 0.7rem;">
-          <div class="tabs" id="scipyTabs" role="tablist" aria-label="SciPy study viewer">
-            <button class="tab-btn" role="tab" aria-selected="true" data-scipy-tab="verify">1. Physical Verification</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-scipy-tab="pulse">2. Pulse-and-Glide vs. Comfort</button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-scipy-tab="pareto">3. Fuel–Time Pareto Front</button>
+          <div>
+            <h3 class="card-title">1. Physical Verification — Car Conditions over Time</h3>
+            <p class="card-sub">Time-domain telemetry with live energy-conservation &amp; DFCO zero-fuel coasting audit (green bands mark $P_i \le 0$)</p>
           </div>
-          <span id="scipyChartCaption" style="font-size: 0.82rem; color: var(--text-soft);">Car conditions over time with live energy-conservation &amp; DFCO audit</span>
+          <span id="verifyBadge" class="badge badge-ok">Physics Audit: Pending</span>
         </div>
 
         <div id="verifyControls" class="scipy-subbar">
@@ -1091,22 +1273,95 @@
             <button class="toggle-pill" type="button" data-verify-key="scipy_comfort_90" aria-pressed="false">Comfort-Constrained (v₀=90)</button>
             <button class="toggle-pill" type="button" data-verify-key="scipy_slsqp_90" aria-pressed="false">Coast-Down (v₀=90)</button>
           </div>
-          <span id="verifyBadge" class="badge badge-ok">Physics Audit: Pending</span>
         </div>
 
         <div id="auditStrip" class="audit-strip" aria-label="Live physics audit metrics"></div>
 
         <div class="canvas-wrap xtall">
-          <canvas id="scipyCanvas"></canvas>
+          <canvas id="scipyVerifyCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Card 2: SciPy Optimization Convergence (SLSQP vs. trust-constr vs. GCMMA) -->
+      <div class="card" style="margin-top: 1.15rem;">
+        <div class="card-header" style="margin-bottom: 0.65rem;">
+          <div>
+            <h3 class="card-title">2. SciPy Optimization Convergence (SLSQP vs. trust-constr vs. GCMMA)</h3>
+            <p class="card-sub">Objective fuel mass $f(x)$ and log-scale constraint violation $\max(0, g_j)$ across iterations (log-iteration axis so 20-iter SLSQP and 301-iter trust-constr are both clear)</p>
+          </div>
+          <span id="convStatusBadge" class="badge badge-ok">Live Telemetry</span>
+        </div>
+        <div class="eff-mini-legend" aria-label="Convergence chart legend" style="margin-bottom: 0.65rem;">
+          <span><span class="pill-dot" style="background: #e11d48;"></span>SLSQP Pulse-and-Glide (v₀=50, 20 iters)</span>
+          <span><span class="pill-dot" style="background: var(--chart-teal);"></span>SLSQP Coast-Down (v₀=90, 21 iters)</span>
+          <span><span class="pill-dot" style="background: var(--chart-amber);"></span>trust-constr (v₀=90, 301 iters · interior-feasible)</span>
+          <span><span class="pill-dot" style="background: var(--chart-blue);"></span>Custom GCMMA (v₀=90, 45 iters)</span>
+        </div>
+        <div class="canvas-wrap conv-h">
+          <canvas id="scipyConvCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Card 3: Pulse-and-Glide vs. Comfort vs. GCMMA + Thermodynamic Efficiency Map -->
+      <div class="card" style="margin-top: 1.15rem;">
+        <div class="card-header" style="margin-bottom: 0.85rem;">
+          <div>
+            <h3 class="card-title">3. Pulse-and-Glide vs. Comfort vs. GCMMA &amp; Thermodynamic Efficiency Map</h3>
+            <p class="card-sub">Distance-domain speed/power cycles paired directly with the Yaris thermal efficiency map $\eta(n_i, P_i/P_e)$</p>
+          </div>
+        </div>
+
+        <div class="scipy-split">
+          <div>
+            <div class="eff-mini-legend" aria-label="Pulse-and-Glide profile legend">
+              <span><span class="pill-dot" style="background: var(--chart-orange);"></span>Pulse-and-Glide (v₀=50)</span>
+              <span><span class="pill-dot" style="background: var(--chart-teal);"></span>Comfort (v₀=90)</span>
+              <span><span class="pill-dot" style="background: var(--chart-blue);"></span>GCMMA (v₀=90)</span>
+              <span><span class="pill-dot" style="background: var(--chart-amber);"></span>Pulse (η≈36%) / Glide (DFCO)</span>
+            </div>
+            <div class="canvas-wrap xtall">
+              <canvas id="scipyPulseCanvas"></canvas>
+            </div>
+          </div>
+
+          <div>
+            <div class="eff-mini-legend" aria-label="SciPy efficiency map legend">
+              <span><span class="pill-dot" style="background: #ffffff; border: 1.5px dashed #475569;"></span>Steady Cruise (a=0)</span>
+              <span><span class="pill-dot" style="background: #38bdf8; border: 1px solid #0f172a;"></span>GCMMA (v₀=90, ~22% η)</span>
+              <span><span class="pill-dot diamond" style="background: #e11d48; border: 1px solid #ffffff;"></span>SciPy Pulse (69.3% load · 35.9% η)</span>
+            </div>
+            <div class="canvas-wrap tall" style="height: 392px;">
+              <canvas id="scipyEffCanvas"></canvas>
+            </div>
+            <div class="eff-colorbar" aria-label="Thermal efficiency color scale">
+              <span>η: 12%</span>
+              <div class="eff-colorbar-bar"></div>
+              <span>25%</span>
+              <span>Peak 37.3%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Fuel vs. Travel-Time Pareto Front -->
+      <div class="card" style="margin-top: 1.15rem;">
+        <div class="card-header" style="margin-bottom: 0.7rem;">
+          <div>
+            <h3 class="card-title">4. Fuel Consumption vs. Travel-Time Pareto Front</h3>
+            <p class="card-sub">Hover any marker for exact metrics — lower-left is strictly better (less fuel &amp; shorter 10 km travel time)</p>
+          </div>
+        </div>
+        <div class="canvas-wrap pareto-h">
+          <canvas id="scipyParetoCanvas"></canvas>
           <div id="paretoTooltip" class="pareto-tooltip" hidden></div>
         </div>
       </div>
 
-      <!-- Solver Showdown Comparison Table -->
+      <!-- Card 5: Solver Showdown Table & Thermodynamic / Real-World Conclusions -->
       <div class="card" style="margin-top: 1.15rem;">
         <div class="card-header" style="margin-bottom: 0.65rem;">
           <div>
-            <h3 class="card-title">Solver Showdown: Custom GCMMA vs. SciPy SLSQP &amp; trust-constr</h3>
+            <h3 class="card-title">5. Solver Showdown &amp; Thermodynamic / Real-World Conclusions</h3>
             <p class="card-sub">All runs evaluated on the identical 10 km analytical Toyota Yaris powertrain (Δs = 500 m, N = 20 segments)</p>
           </div>
         </div>
@@ -1128,18 +1383,8 @@
             <tbody id="scipyTableBody"></tbody>
           </table>
         </div>
-      </div>
 
-      <!-- Thermodynamic & Real-World Conclusions Card -->
-      <div class="card" style="margin-top: 1.15rem;">
-        <div class="card-header" style="margin-bottom: 0.75rem;">
-          <div>
-            <h3 class="card-title">Thermodynamic &amp; Real-World Engineering Conclusions</h3>
-            <p class="card-sub">Why the optimizer discovers Pulse-and-Glide — and what it means for real passenger vehicles</p>
-          </div>
-        </div>
-
-        <div class="grid-3">
+        <div class="grid-3" style="margin-top: 1.25rem;">
           <div class="conclusion-box">
             <h4>1. Why Zero-Start Solvers Get Trapped at 50 km/h</h4>
             <p>
@@ -1184,64 +1429,11 @@
     </div>
   </section>
 
-  <!-- Section 6: Engineering Deep-Dive & Published Paper -->
-  <section id="engineering">
-    <div class="container">
-      <span class="section-eyebrow">Engineering Analysis &amp; Publication</span>
-      <h2 class="section-title">Dimensional-Analysis Fix &amp; Solver Reflections</h2>
-      <p class="section-lead">
-        Two technical insights separate this project from a routine coursework script: catching a subtle unit bug in the
-        reference literature and honestly diagnosing the fundamental mismatch between smooth NLP and discrete ICE gearboxes.
-      </p>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3 class="card-title">1. Equation (12) Dimensional-Analysis Correction</h3>
-          <p class="card-sub" style="margin-bottom: 0.65rem;">Ben-Chaim, Shmerling &amp; Kuperman, <em>Energies</em> 6(1), 2013</p>
-          <p style="font-size: 0.88rem; color: var(--text-muted); margin-top: 0;">
-            In the published derivation, the inertial acceleration term omits multiplication by velocity <em>v(t)</em>,
-            summing <strong>Force [N]</strong> directly with <strong>Power [W]</strong>:
-          </p>
-          <div class="eq-box err">
-            $$P_i = \frac{1}{\eta_T}\!\left(m_v g f_r \frac{v}{3.6} + \tfrac{1}{2}\rho_a C_D A_f \left(\tfrac{v}{3.6}\right)^3 + \color{#dc2626}{m_v \gamma_m a(t)}\right)$$
-          </div>
-          <p style="font-size: 0.88rem; color: var(--text-muted);">
-            Using <code>pint</code> dimensional verification in <code>analytic_formulation.py</code> caught the mismatch
-            and enforced SI-consistent power across all three terms:
-          </p>
-          <div class="eq-box ok">
-            $$P_i = \frac{1}{\eta_T}\!\left(m_v g f_r + \tfrac{1}{2}\rho_a C_D A_f v^2 + \color{#059669}{m_v \gamma_m a}\right)\cdot v \quad [\text{W}]$$
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 class="card-title">2. Honest Conclusion: Smooth NLP vs. Discrete Gearboxes</h3>
-          <p class="card-sub" style="margin-bottom: 0.7rem;">Key finding from Section 7.1 &amp; Section 8 of the published report</p>
-          <ul style="margin: 0; padding-left: 1.15rem; font-size: 0.9rem; color: var(--text-muted); display: grid; gap: 0.65rem;">
-            <li>
-              <strong>Piecewise-discontinuous physics:</strong> Discrete 5-speed gear ratios create jump discontinuities in RPM and available power <em>Pₑ</em>, silently breaking finite-difference sensitivities.
-            </li>
-            <li>
-              <strong>Smoothing isn't a silver bullet:</strong> Even with smooth <code>tanh</code> gear blending, the resulting landscape remains sharply non-convex around shift thresholds—causing GCMMA to oscillate before settling into local minima (notice the <em>v₀ = 50 km/h</em> run temporarily climbing toward 64 km/h).
-            </li>
-            <li>
-              <strong>Right solver for the right physics:</strong> Without a travel-time penalty, fuel minimization trivially drives toward <em>v</em><sub>min</sub> = 50 km/h. Smooth GCMMA excels on continuous problems (single-gear EV powertrains, dental prosthesis design, and truss topology optimization—all solved with the exact same <code>gcmma_simples.py</code> engine in the full report), whereas ICE gear-shift co-optimization calls for MINLP, Dynamic Programming, or hybrid heuristics.
-            </li>
-          </ul>
-          <div style="margin-top: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.6rem;">
-            <a class="btn btn-primary btn-sm" href="ONLE_2026_GCMMA_Report.pdf" target="_blank" rel="noopener">Download Full Report PDF</a>
-            <a class="btn btn-sm" href="https://doi.org/10.48528/48c3-x460" target="_blank" rel="noopener">DOI: 10.48528/48c3-x460</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <footer>
     <div class="container footer-inner">
       <div>
         <strong>Gabriel Ribeiro</strong> · Master's in Mechanical Engineering (MEM 2026), University of Aveiro ·
-        Co-authored report with Diana Baldaia (<a href="https://doi.org/10.48528/48c3-x460" target="_blank" rel="noopener">DOI 10.48528/48c3-x460</a>)
+        Co-authored report with Diana Baldaia (<a href="https://doi.org/10.48528/48c3-x460" target="_blank" rel="noopener">DOI: 10.48528/48c3-x460, pp. 79–87</a>)
       </div>
       <div>
         <a href="https://github.com/gabriel-t-ribeiro/Oleng_trabalho" target="_blank" rel="noopener">GitHub Repo</a> ·
@@ -1474,24 +1666,31 @@
       ctx.fillText("Discrete 5-speed (dashed)", w - pad.r - 4, pad.t + 30);
     }
 
-    const mapOverlays = { cruise: true, gcmma: false, scipy: false };
+    const mapOverlays = { cruise: true, gcmma: true, scipy: true };
     const togCruiseBtn = document.getElementById("togCruise");
     const togGcmmaBtn = document.getElementById("togGcmma");
     const togScipyBtn = document.getElementById("togScipy");
 
+    function setLayerToggleVisual(btn, isOn) {
+      if (!btn) return;
+      btn.setAttribute("aria-pressed", String(isOn));
+      const chk = btn.querySelector(".pill-check");
+      if (chk) chk.textContent = isOn ? "✓" : "☐";
+    }
+
     function syncMapToggleButtons() {
       const sd = window.SIM_DATA;
-      if (togCruiseBtn) togCruiseBtn.setAttribute("aria-pressed", String(mapOverlays.cruise));
+      setLayerToggleVisual(togCruiseBtn, mapOverlays.cruise);
       if (togGcmmaBtn) {
         const hasGcmma = !!(sd && sd.gcmma_v0_90 && sd.gcmma_v0_90.telemetry);
         togGcmmaBtn.disabled = !hasGcmma;
-        togGcmmaBtn.setAttribute("aria-pressed", String(hasGcmma && mapOverlays.gcmma));
+        setLayerToggleVisual(togGcmmaBtn, hasGcmma && mapOverlays.gcmma);
       }
       if (togScipyBtn) {
         const hasScipy = !!(sd && sd.scipy_pulse_glide_50 && sd.scipy_pulse_glide_50.telemetry);
         togScipyBtn.disabled = !hasScipy;
-        togScipyBtn.setAttribute("aria-pressed", String(hasScipy && mapOverlays.scipy));
-        togScipyBtn.title = hasScipy ? "Overlay SciPy Pulse-and-Glide powered points (~36% η island)" : "Loading SciPy Pulse-and-Glide data…";
+        setLayerToggleVisual(togScipyBtn, hasScipy && mapOverlays.scipy);
+        togScipyBtn.title = hasScipy ? "Toggle SciPy Pulse-and-Glide powered points (~36% η island)" : "Loading SciPy Pulse-and-Glide data…";
       }
     }
 
@@ -2096,11 +2295,14 @@
     });
 
     // =========================================================================
-    // 6. SciPy SLSQP, Physical Verification & Pareto Analysis (#scipy)
+    // 6. SciPy SLSQP, Physical Verification, Convergence, Eff Map & Pareto (#scipy)
     // =========================================================================
-    const scipyCanvas = document.getElementById("scipyCanvas");
+    const scipyVerifyCanvas = document.getElementById("scipyVerifyCanvas");
+    const scipyConvCanvas = document.getElementById("scipyConvCanvas");
+    const scipyPulseCanvas = document.getElementById("scipyPulseCanvas");
+    const scipyEffCanvas = document.getElementById("scipyEffCanvas");
+    const scipyParetoCanvas = document.getElementById("scipyParetoCanvas");
     const paretoTooltip = document.getElementById("paretoTooltip");
-    let activeScipyTab = "verify";
     let activeVerifyKey = "scipy_pulse_glide_50";
     let paretoHitPoints = [];
 
@@ -2172,13 +2374,7 @@
     function renderAuditPills() {
       const strip = document.getElementById("auditStrip");
       const badge = document.getElementById("verifyBadge");
-      const controls = document.getElementById("verifyControls");
-      if (!strip || !controls) return;
-
-      const isVerify = activeScipyTab === "verify";
-      controls.style.display = isVerify ? "flex" : "none";
-      strip.style.display = isVerify ? "grid" : "none";
-      if (!isVerify) return;
+      if (!strip || !badge) return;
 
       const sd = window.SIM_DATA;
       const entry = sd ? sd[activeVerifyKey] : null;
@@ -2238,7 +2434,7 @@
     }
 
     function drawMiniAxes(ctx, box, xMin, xMax, yMin, yMax, xTicks, yTicks, title, xLbl, yLbl, yFmt = v => String(v)) {
-      const pad = { l: 48, r: 14, t: 24, b: 30 };
+      const pad = { l: 50, r: 14, t: 24, b: 30 };
       const px0 = box.x + pad.l;
       const py0 = box.y + pad.t;
       const pw = Math.max(40, box.w - pad.l - pad.r);
@@ -2330,12 +2526,15 @@
       ctx.setLineDash([]);
     }
 
-    function drawVerifyTab(ctx, w, h) {
+    // Card 1: Physical Verification (2x2 Time-Domain Telemetry)
+    function drawVerifyCanvas() {
+      if (!scipyVerifyCanvas) return;
+      const { ctx, w, h } = setupHiDPI(scipyVerifyCanvas);
+      ctx.clearRect(0, 0, w, h);
+
       const sd = window.SIM_DATA;
       const entry = sd ? sd[activeVerifyKey] : null;
       const t = getTelemetry(entry);
-      const cap = document.getElementById("scipyChartCaption");
-      cap.textContent = "Time-domain car conditions — green bands mark legitimate Pᵢ ≤ 0 DFCO zero-fuel coasting";
 
       if (!t) {
         ctx.fillStyle = cssVar("--text-muted");
@@ -2363,7 +2562,6 @@
       // Panel 1: Speed v(t)
       const p1 = drawMiniAxes(ctx, boxes[0], 0, tMax, 40, 128, xTicks, [50, 75, 100, 120], "Speed v(t) — Green = DFCO Coast", "Time t (s)", "km/h");
       shadeCoastSegments(ctx, t, p1.mapX, p1.py0, p1.ph, t.time_s);
-      // Bounds
       ctx.strokeStyle = cssVar("--accent-red");
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
@@ -2416,11 +2614,171 @@
       drawLineSeries(ctx, t.time_s, t.fuel_cum_kg, p4.mapX, p4.mapY, cssVar("--chart-teal"), [], 2.6);
     }
 
-    function drawPulseTab(ctx, w, h) {
-      const sd = window.SIM_DATA;
-      const cap = document.getElementById("scipyChartCaption");
-      cap.textContent = "Distance-domain comparison over 10 km — highlighting periodic Pulse (η ≈ 36%) and DFCO Glide (Pᵢ ≤ 0) cycles";
+    // Card 2: SciPy Optimization Convergence (2-panel: Objective f & Log-Scale Violation)
+    function drawConvCanvas() {
+      if (!scipyConvCanvas) return;
+      const { ctx, w, h } = setupHiDPI(scipyConvCanvas);
+      ctx.clearRect(0, 0, w, h);
 
+      const sd = window.SIM_DATA;
+      const badge = document.getElementById("convStatusBadge");
+      const rawDefs = [
+        { key: "scipy_pulse_glide_50", label: "SLSQP Pulse-and-Glide (v₀=50)", col: "#e11d48", dash: [], lw: 2.6 },
+        { key: "scipy_slsqp_90", label: "SLSQP Coast-Down (v₀=90)", col: cssVar("--chart-teal"), dash: [], lw: 2.3 },
+        { key: "scipy_trust_constr_90", label: "trust-constr (v₀=90)", col: cssVar("--chart-amber"), dash: [6, 3], lw: 2.2 },
+        { key: "gcmma_v0_90", label: "Custom GCMMA (v₀=90)", col: cssVar("--chart-blue"), dash: [4, 4], lw: 2.0 }
+      ];
+
+      const series = rawDefs.map(def => {
+        const entry = sd ? sd[def.key] : null;
+        const hf = entry && Array.isArray(entry.history_f) && entry.history_f.length > 0 ? entry.history_f : null;
+        const hv = entry && Array.isArray(entry.history_viol) && entry.history_viol.length > 0 ? entry.history_viol : null;
+        return { ...def, hf, hv };
+      }).filter(s => s.hf);
+
+      if (badge) {
+        const scipyCount = series.filter(s => s.key.startsWith("scipy_")).length;
+        if (scipyCount > 0) {
+          badge.className = "badge badge-ok";
+          badge.textContent = `${series.length} Solvers Tracked`;
+        } else {
+          badge.className = "badge badge-warn";
+          badge.textContent = "Awaiting SciPy history_f…";
+        }
+      }
+
+      if (series.length === 0) {
+        ctx.fillStyle = cssVar("--text-muted");
+        ctx.font = "600 13px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Convergence history arrays (history_f / history_viol) not yet populated…", w / 2, h / 2);
+        return;
+      }
+
+      // Log10 x-axis so 20-iter SLSQP, 45-iter GCMMA, and 301-iter trust-constr are all crisp
+      const maxIter = Math.max(10, ...series.map(s => s.hf.length));
+      const logXMin = 0; // log10(1)
+      const logXMax = Math.log10(Math.max(50, maxIter * 1.12));
+      const rawXTicks = [1, 2, 5, 10, 20, 50, 100, 300].filter(v => v <= maxIter * 1.05);
+      const logXTicks = rawXTicks.map(v => Math.log10(v));
+
+      const allF = series.flatMap(s => s.hf).filter(v => Number.isFinite(v) && v < 5);
+      const fMinRaw = allF.length ? Math.min(...allF) : 0.15;
+      const fMaxRaw = allF.length ? Math.max(...allF) : 0.50;
+      const fMin = Math.max(0.10, Math.floor((fMinRaw - 0.03) * 20) / 20);
+      const fMax = Math.min(1.0, Math.ceil((fMaxRaw + 0.05) * 20) / 20);
+      const fTicks = [];
+      for (let i = 0; i <= 4; i++) fTicks.push(Number((fMin + (i / 4) * (fMax - fMin)).toFixed(2)));
+
+      const m = 8, gapX = 14;
+      const stacked = w < 640;
+      const boxL = stacked
+        ? { x: m, y: m, w: w - m * 2, h: (h - m * 2 - 10) / 2 }
+        : { x: m, y: m, w: (w - m * 2 - gapX) / 2, h: h - m * 2 };
+      const boxR = stacked
+        ? { x: m, y: m + boxL.h + 10, w: w - m * 2, h: boxL.h }
+        : { x: m + boxL.w + gapX, y: m, w: boxL.w, h: h - m * 2 };
+
+      function drawLogXAxes(box, yMin, yMax, yTicks, title, xLbl, yLbl, yFmt) {
+        const pad = { l: 50, r: 16, t: 24, b: 30 };
+        const px0 = box.x + pad.l;
+        const py0 = box.y + pad.t;
+        const pw = Math.max(40, box.w - pad.l - pad.r);
+        const ph = Math.max(40, box.h - pad.t - pad.b);
+        const mapX = (iter1Based) => px0 + ((Math.log10(Math.max(1, iter1Based)) - logXMin) / Math.max(logXMax - logXMin, 1e-9)) * pw;
+        const mapY = (y) => py0 + (1 - (y - yMin) / Math.max(yMax - yMin, 1e-9)) * ph;
+
+        ctx.fillStyle = cssVar("--text");
+        ctx.font = "700 11.5px Inter, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(title, px0, box.y + 15);
+
+        ctx.strokeStyle = cssVar("--chart-grid");
+        ctx.lineWidth = 1;
+        yTicks.forEach(yv => {
+          const y = mapY(yv);
+          ctx.beginPath(); ctx.moveTo(px0, y); ctx.lineTo(px0 + pw, y); ctx.stroke();
+          ctx.fillStyle = cssVar("--text-soft");
+          ctx.font = "10px Inter, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(yFmt(yv), px0 - 6, y + 3.5);
+        });
+        rawXTicks.forEach((xv, idx) => {
+          const x = px0 + ((logXTicks[idx] - logXMin) / Math.max(logXMax - logXMin, 1e-9)) * pw;
+          ctx.beginPath(); ctx.moveTo(x, py0); ctx.lineTo(x, py0 + ph); ctx.stroke();
+          ctx.fillStyle = cssVar("--text-soft");
+          ctx.font = "10px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(xv), x, py0 + ph + 13);
+        });
+        ctx.fillStyle = cssVar("--text-muted");
+        ctx.font = "600 10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(xLbl, px0 + pw / 2, box.y + box.h - 4);
+        ctx.save();
+        ctx.translate(box.x + 12, py0 + ph / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(yLbl, 0, 0);
+        ctx.restore();
+        return { px0, py0, pw, ph, mapX, mapY };
+      }
+
+      // Left Panel: Objective Fuel Mass f(x)
+      const pL = drawLogXAxes(boxL, fMin, fMax, fTicks, "Objective Fuel Mass f(x) vs. Iteration", "Iteration k (log scale)", "Fuel (kg)", v => v.toFixed(2));
+      series.forEach(s => {
+        const xs = s.hf.map((_, i) => i + 1);
+        const ys = s.hf.map(v => Math.max(fMin, Math.min(fMax, v)));
+        drawLineSeries(ctx, xs, ys, pL.mapX, pL.mapY, s.col, s.dash, s.lw);
+        // Terminal marker dot
+        const ex = pL.mapX(xs[xs.length - 1]), ey = pL.mapY(ys[ys.length - 1]);
+        ctx.fillStyle = s.col;
+        ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.4; ctx.stroke();
+      });
+
+      // Right Panel: Log-scale Max Constraint Violation
+      const logMin = -12, logMax = 3;
+      const logTicks = [-12, -9, -6, -3, 0, 3];
+      const fmtPow = (e) => {
+        const sup = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "6": "⁶", "9": "⁹" };
+        return "10" + String(e).split("").map(c => sup[c] || c).join("");
+      };
+      const pR = drawLogXAxes(boxR, logMin, logMax, logTicks, "Constraint Violation (Log₁₀ Scale)", "Iteration k (log scale)", "Violation", fmtPow);
+
+      // Feasibility threshold line at 1e-6
+      const yTol = pR.mapY(-6);
+      ctx.strokeStyle = cssVar("--accent-teal");
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pR.px0, yTol); ctx.lineTo(pR.px0 + pR.pw, yTol); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = cssVar("--accent-teal");
+      ctx.font = "600 9.5px Inter, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("Feasible ≤ 10⁻⁶", pR.px0 + pR.pw - 4, yTol - 4);
+
+      series.forEach(s => {
+        if (!s.hv) return;
+        const xs = s.hv.map((_, i) => i + 1);
+        const ys = s.hv.map(v => {
+          const clamped = Math.max(1e-12, Number.isFinite(v) ? v : 1e-12);
+          return Math.max(logMin, Math.min(logMax, Math.log10(clamped)));
+        });
+        drawLineSeries(ctx, xs, ys, pR.mapX, pR.mapY, s.col, s.dash, s.lw);
+        const ex = pR.mapX(xs[xs.length - 1]), ey = pR.mapY(ys[ys.length - 1]);
+        ctx.fillStyle = s.col;
+        ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.4; ctx.stroke();
+      });
+    }
+
+    // Card 3 Left: Distance-domain Pulse-and-Glide vs. Comfort vs. GCMMA
+    function drawPulseCanvas() {
+      if (!scipyPulseCanvas) return;
+      const { ctx, w, h } = setupHiDPI(scipyPulseCanvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const sd = window.SIM_DATA;
       const pg = getTelemetry(sd && sd.scipy_pulse_glide_50);
       const cf = getTelemetry(sd && sd.scipy_comfort_90);
       const g90 = getTelemetry(sd && sd.gcmma_v0_90);
@@ -2439,11 +2797,9 @@
       const topH = Math.floor((h - m * 2 - gapY) * 0.54);
       const botH = h - m * 2 - gapY - topH;
 
-      // Top panel: Speed over 10 km (extra headroom above 120 km/h for clean legend pill)
       const topBox = { x: m, y: m, w: w - m * 2, h: topH };
-      const pTop = drawMiniAxes(ctx, topBox, 0, 10, 44, 144, [0, 2, 4, 6, 8, 10], [50, 75, 100, 125], "Speed Profile v(s): Periodic Pulse-and-Glide vs. Comfort vs. GCMMA", "", "Speed (km/h)");
+      const pTop = drawMiniAxes(ctx, topBox, 0, 10, 44, 130, [0, 2, 4, 6, 8, 10], [50, 75, 100, 125], "Speed Profile v(s): Pulse-and-Glide vs. Comfort vs. GCMMA", "", "Speed (km/h)");
 
-      // Shade pulse (amber) vs glide (teal) for Pulse-and-Glide
       for (let i = 1; i < pg.Pi_kW.length; i++) {
         const x1 = pTop.mapX(d[i - 1]), x2 = pTop.mapX(d[i]);
         const isCoast = pg.Pi_kW[i] <= 1e-3 || pg.fuel_step_kg[i] <= 1e-9;
@@ -2462,55 +2818,9 @@
       if (cf) drawLineSeries(ctx, d, cf.velocity_kmh, pTop.mapX, pTop.mapY, cssVar("--chart-teal"), [], 2.4);
       drawLineSeries(ctx, d, pg.velocity_kmh, pTop.mapX, pTop.mapY, cssVar("--chart-orange"), [], 2.8);
 
-      // Clean translucent pill legend in headroom above 120 km/h (never collides with 109 km/h peaks)
-      const legItems = [
-        { lbl: "Pulse-and-Glide (v₀=50)", col: cssVar("--chart-orange") },
-        { lbl: "Comfort (v₀=90, |a|≤0.3)", col: cssVar("--chart-teal") },
-        { lbl: "GCMMA (v₀=90)", col: cssVar("--chart-blue") },
-        { lbl: "Pulse (η≈36%) / Glide (DFCO)", col: cssVar("--chart-amber") }
-      ];
-      ctx.font = "600 10.5px Inter, sans-serif";
-      const isCompact = pTop.pw < 620;
-      const boxH = isCompact ? 34 : 22;
-      const boxW = isCompact ? Math.min(pTop.pw - 12, 370) : Math.min(pTop.pw - 12, 600);
-      const bx = pTop.px0 + pTop.pw - boxW - 6;
-      const by = pTop.py0 + 4;
-      ctx.save();
-      ctx.fillStyle = cssVar("--bg-elevated");
-      ctx.globalAlpha = 0.90;
-      ctx.fillRect(bx, by, boxW, boxH);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = cssVar("--border-strong");
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by, boxW, boxH);
-      ctx.textAlign = "left";
-      if (!isCompact) {
-        const colW = boxW / legItems.length;
-        legItems.forEach((it, idx) => {
-          const ix = bx + 8 + idx * colW;
-          ctx.fillStyle = it.col;
-          ctx.fillRect(ix, by + 7, 8, 8);
-          ctx.fillStyle = cssVar("--text");
-          ctx.fillText(it.lbl, ix + 12, by + 14.5);
-        });
-      } else {
-        const colW = boxW / 2;
-        legItems.forEach((it, idx) => {
-          const row = Math.floor(idx / 2), col = idx % 2;
-          const ix = bx + 8 + col * colW;
-          const iy = by + 6 + row * 14;
-          ctx.fillStyle = it.col;
-          ctx.fillRect(ix, iy, 8, 8);
-          ctx.fillStyle = cssVar("--text");
-          ctx.fillText(it.lbl, ix + 12, iy + 7.5);
-        });
-      }
-      ctx.restore();
-
-      // Bottom panel: Traction Power P_i(s)
       const botBox = { x: m, y: m + topH + gapY, w: w - m * 2, h: botH };
       const pMax = Math.max(45, Math.ceil(Math.max(...pg.Pi_kW) / 10) * 10 + 5);
-      const pBot = drawMiniAxes(ctx, botBox, 0, 10, -6, pMax, [0, 2, 4, 6, 8, 10], [0, 15, 30, 45].filter(v => v <= pMax), "Traction Power Pᵢ(s) — High-Load ~36% η Pulses & Zero-Fuel Glide", "Route Distance s (km)", "Power (kW)");
+      const pBot = drawMiniAxes(ctx, botBox, 0, 10, -6, pMax, [0, 2, 4, 6, 8, 10], [0, 15, 30, 45].filter(v => v <= pMax), "Traction Power Pᵢ(s) — ~36% η Pulses & Zero-Fuel Glide", "Route Distance s (km)", "Power (kW)");
 
       for (let i = 1; i < pg.Pi_kW.length; i++) {
         const x1 = pBot.mapX(d[i - 1]), x2 = pBot.mapX(d[i]);
@@ -2531,7 +2841,6 @@
       if (cf) drawStepSeries(ctx, d, cf.Pi_kW, pBot.mapX, pBot.mapY, cssVar("--chart-teal"), [5, 3], 2.0);
       drawStepSeries(ctx, d, pg.Pi_kW, pBot.mapX, pBot.mapY, cssVar("--chart-orange"), [], 2.6);
 
-      // Annotate efficiency on powered pulse segments
       ctx.font = "700 9.5px Inter, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = cssVar("--chart-orange");
@@ -2544,10 +2853,139 @@
       }
     }
 
-    function drawParetoTab(ctx, w, h) {
+    // Card 3 Right: Dedicated SciPy Engine Thermal Efficiency Map Comparison
+    function drawScipyEffCanvas() {
+      if (!scipyEffCanvas) return;
+      const { ctx, w, h } = setupHiDPI(scipyEffCanvas);
+      const pad = { l: 50, r: 16, t: 18, b: 36 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+      const mapX = (rpm) => pad.l + ((rpm - 1000) / 5000) * plotW;
+      const mapY = (rpPct) => pad.t + (1 - (rpPct - 5) / 95) * plotH;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(heatmapOffscreen, pad.l, pad.t, plotW, plotH);
+
+      // Grid & Ticks
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 1;
+      [20, 40, 60, 80, 100].forEach(rp => {
+        const y = mapY(rp);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = cssVar("--text-soft");
+        ctx.font = "11px Inter, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${rp}%`, pad.l - 6, y + 4);
+      });
+      [1000, 2000, 3000, 4000, 5000, 6000].forEach(rpm => {
+        const x = mapX(rpm);
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+        ctx.fillStyle = cssVar("--text-soft");
+        ctx.textAlign = "center";
+        ctx.fillText(rpm, x, h - pad.b + 16);
+      });
+      ctx.fillStyle = cssVar("--text-muted");
+      ctx.font = "600 11px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Engine Speed nᵢ (RPM)", pad.l + plotW / 2, h - 6);
+      ctx.save();
+      ctx.translate(12, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Load Ratio Pᵢ / Pₑ (%)", 0, 0);
+      ctx.restore();
+
+      // Steady cruise (a = 0) reference curve
+      ctx.strokeStyle = "rgba(255,255,255,0.92)";
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      let pt50 = null, pt120 = null;
+      for (let v = 50; v <= 120; v += 1.5) {
+        const pt = evalPoint(v, 0, 0.5);
+        const x = mapX(pt.rpm), y = mapY(pt.r_P * 100);
+        if (v === 50) { ctx.moveTo(x, y); pt50 = { x, y }; }
+        else ctx.lineTo(x, y);
+        pt120 = { x, y };
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (pt50 && pt120) {
+        ctx.font = "700 10px Inter, sans-serif";
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.textAlign = "right";
+        ctx.fillText("50 km/h", pt50.x - 5, pt50.y + 11);
+        ctx.textAlign = "left";
+        ctx.fillText("120 km/h", Math.min(w - pad.r - 44, pt120.x + 5), pt120.y - 5);
+      }
+
       const sd = window.SIM_DATA;
-      const cap = document.getElementById("scipyChartCaption");
-      cap.textContent = "Fuel Consumption (L/100 km) vs. Travel Time (s) — hover points for exact metrics; lower-left is strictly better";
+      // GCMMA (v0=90) cluster (~22% efficiency trough)
+      if (sd && sd.gcmma_v0_90 && sd.gcmma_v0_90.telemetry) {
+        const g = sd.gcmma_v0_90.telemetry;
+        for (let i = 1; i < g.rpm.length; i++) {
+          if (g.Pi_kW[i] > 0.01) {
+            const x = mapX(Math.max(1000, Math.min(6000, g.rpm[i])));
+            const y = mapY(Math.max(5, Math.min(100, g.r_P[i] * 100)));
+            ctx.fillStyle = "#38bdf8";
+            ctx.beginPath(); ctx.arc(x, y, 4.6, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+        }
+      }
+
+      // SciPy Pulse-and-Glide powered points (~69.3% load / 35.9% η island)
+      if (sd && sd.scipy_pulse_glide_50 && sd.scipy_pulse_glide_50.telemetry) {
+        const sp = sd.scipy_pulse_glide_50.telemetry;
+        const pulsePts = [];
+        for (let i = 1; i < sp.rpm.length; i++) {
+          if (sp.Pi_kW[i] > 0.05) {
+            const x = mapX(Math.max(1000, Math.min(6000, sp.rpm[i])));
+            const y = mapY(Math.max(5, Math.min(100, sp.r_P[i] * 100)));
+            const isHigh = sp.r_P[i] >= 0.4;
+            if (isHigh) pulsePts.push({ x, y, eta: sp.efficiency[i], rP: sp.r_P[i] * 100 });
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(Math.PI / 4);
+            const sz = isHigh ? 5.6 : 3.5;
+            ctx.fillStyle = isHigh ? "#e11d48" : "rgba(225, 29, 72, 0.72)";
+            ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = isHigh ? 1.9 : 1.2;
+            ctx.strokeRect(-sz, -sz, sz * 2, sz * 2);
+            ctx.restore();
+          }
+        }
+        if (pulsePts.length > 0) {
+          const avgEta = pulsePts.reduce((acc, p) => acc + p.eta, 0) / pulsePts.length * 100;
+          const avgLoad = pulsePts.reduce((acc, p) => acc + p.rP, 0) / pulsePts.length;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+          ctx.fillRect(pad.l + 8, pad.t + 8, 224, 22);
+          ctx.fillStyle = "#fda4af";
+          ctx.font = "700 10.5px Inter, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(`SciPy Pulse: ${avgLoad.toFixed(1)}% load · η = ${avgEta.toFixed(1)}%`, pad.l + 14, pad.t + 22);
+        }
+      }
+
+      // Peak efficiency marker (~4020 rpm, 75% load)
+      const starX = mapX(4020), starY = mapY(75);
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath(); ctx.arc(starX, starY, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 10.5px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Peak η ≈ 37.3%", starX + 8, starY + 4);
+    }
+
+    // Card 4: Standalone Fuel vs. Travel-Time Pareto Front
+    function drawParetoCanvas() {
+      if (!scipyParetoCanvas) return;
+      const { ctx, w, h } = setupHiDPI(scipyParetoCanvas);
+      ctx.clearRect(0, 0, w, h);
+      if (paretoTooltip) paretoTooltip.hidden = true;
+
+      const sd = window.SIM_DATA;
       paretoHitPoints = [];
 
       const pad = { l: 62, r: 28, t: 30, b: 46 };
@@ -2694,7 +3132,7 @@
         paretoHitPoints.push({ x: px, y: py, label: item.label, time: t.total_time_s, l100: t.l_per_100km, kg: t.total_fuel_kg });
       });
 
-      // Dominance callout pill positioned cleanly in open space ABOVE the dashed line (zero overlap with Comfort/Coast)
+      // Dominance callout pill positioned cleanly in open space ABOVE the dashed line
       const b50 = sd && sd.baselines ? sd.baselines["50"] : null;
       if (pgPoint && b50) {
         const s50x = mapX(b50.total_time_s), s50y = mapY(b50.l_per_100km);
@@ -2719,7 +3157,6 @@
         const pillX = Math.min(w - pad.r - pillW - 4, Math.max(pad.l + 4, mapX(615) - pillW / 2));
         const pillY = mapY(4.85);
 
-        // Subtle leader line from pill bottom down to midpoint of the red dashed dominance line
         ctx.strokeStyle = "rgba(225, 29, 72, 0.55)";
         ctx.lineWidth = 1.1;
         ctx.setLineDash([2, 3]);
@@ -2752,25 +3189,22 @@
       ctx.fillText("—●— SciPy SLSQP Pareto Front (v₀=90)", w - pad.r - 4, pad.t + 30);
     }
 
-    function drawScipyCanvas() {
-      if (!scipyCanvas) return;
-      const { ctx, w, h } = setupHiDPI(scipyCanvas);
-      ctx.clearRect(0, 0, w, h);
-      if (paretoTooltip) paretoTooltip.hidden = true;
-
-      if (activeScipyTab === "verify") drawVerifyTab(ctx, w, h);
-      else if (activeScipyTab === "pulse") drawPulseTab(ctx, w, h);
-      else drawParetoTab(ctx, w, h);
+    function drawAllScipyCanvases() {
+      drawVerifyCanvas();
+      drawConvCanvas();
+      drawPulseCanvas();
+      drawScipyEffCanvas();
+      drawParetoCanvas();
     }
 
-    // Hover tooltip on Pareto chart
-    if (scipyCanvas && paretoTooltip) {
-      scipyCanvas.addEventListener("mousemove", (e) => {
-        if (activeScipyTab !== "pareto" || paretoHitPoints.length === 0) {
+    // Hover tooltip on standalone Pareto chart
+    if (scipyParetoCanvas && paretoTooltip) {
+      scipyParetoCanvas.addEventListener("mousemove", (e) => {
+        if (paretoHitPoints.length === 0) {
           paretoTooltip.hidden = true;
           return;
         }
-        const rect = scipyCanvas.getBoundingClientRect();
+        const rect = scipyParetoCanvas.getBoundingClientRect();
         const mx = e.clientX - rect.left;
         const my = e.clientY - rect.top;
         let best = null, bestD = 18;
@@ -2787,7 +3221,7 @@
         paretoTooltip.style.left = `${left}px`;
         paretoTooltip.style.top = `${top}px`;
       });
-      scipyCanvas.addEventListener("mouseleave", () => { paretoTooltip.hidden = true; });
+      scipyParetoCanvas.addEventListener("mouseleave", () => { paretoTooltip.hidden = true; });
     }
 
     function populateScipyTable() {
@@ -2836,23 +3270,13 @@
       }).join("");
     }
 
-    document.querySelectorAll("#scipyTabs .tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#scipyTabs .tab-btn").forEach(b => b.setAttribute("aria-selected", "false"));
-        btn.setAttribute("aria-selected", "true");
-        activeScipyTab = btn.dataset.scipyTab;
-        renderAuditPills();
-        drawScipyCanvas();
-      });
-    });
-
     document.querySelectorAll("[data-verify-key]").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("[data-verify-key]").forEach(b => b.setAttribute("aria-pressed", "false"));
         btn.setAttribute("aria-pressed", "true");
         activeVerifyKey = btn.dataset.verifyKey;
         renderAuditPills();
-        drawScipyCanvas();
+        drawVerifyCanvas();
       });
     });
 
@@ -2864,7 +3288,7 @@
       updateLab();
       drawScpCanvas();
       drawResultsChart();
-      drawScipyCanvas();
+      drawAllScipyCanvases();
     };
 
     populateResultsSummary();

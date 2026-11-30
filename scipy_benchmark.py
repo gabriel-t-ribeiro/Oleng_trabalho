@@ -373,6 +373,27 @@ def _build_ineq_vector(x: np.ndarray, v0_ms: float, jerk_bound: float | None = N
     return np.concatenate(c_list)
 
 
+def _record_iteration(
+    xk: np.ndarray,
+    v0_ms: float,
+    a_bound: float,
+    jerk_bound: float | None,
+    history_f: list[float | None],
+    history_viol: list[float],
+) -> None:
+    """Record fuel mass and total normalized constraint violation for iterate xk."""
+    x_arr = np.asarray(xk, dtype=float)
+    sim_k = simulate_detailed(x_arr, v0_ms=v0_ms, smooth=True, k=0.5)
+    f_val = float(sim_k["total_fuel_kg"]) if sim_k is not None else None
+    c_vec = _build_ineq_vector(x_arr, v0_ms, jerk_bound)
+    ineq_viol = float(np.sum(np.maximum(0.0, -c_vec)))
+    bound_viol = float(
+        np.sum(np.maximum(0.0, -a_bound - x_arr) + np.maximum(0.0, x_arr - a_bound))
+    ) / max(a_bound, 1e-6)
+    history_f.append(f_val)
+    history_viol.append(ineq_viol + bound_viol)
+
+
 def solve_slsqp_single(
     v0_ms: float,
     x0: np.ndarray,
@@ -399,21 +420,34 @@ def solve_slsqp_single(
 
     constraints = [{"type": "ineq", "fun": lambda x: _build_ineq_vector(x, v0_ms, jerk_bound)}]
     bounds = [(-a_bound, a_bound)] * N_STEPS
+    x0_clip = np.clip(np.asarray(x0, dtype=float), -a_bound, a_bound)
+
+    history_f: list[float | None] = []
+    history_viol: list[float] = []
+    last_x: list[np.ndarray] = [x0_clip.copy()]
+    _record_iteration(x0_clip, v0_ms, a_bound, jerk_bound, history_f, history_viol)
+
+    def _cb(xk: np.ndarray) -> None:
+        last_x[0] = np.asarray(xk, dtype=float).copy()
+        _record_iteration(xk, v0_ms, a_bound, jerk_bound, history_f, history_viol)
 
     t0 = time.perf_counter()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         res = minimize(
             objective,
-            np.clip(np.asarray(x0, dtype=float), -a_bound, a_bound),
+            x0_clip,
             method="SLSQP",
             bounds=bounds,
             constraints=constraints,
+            callback=_cb,
             options={"maxiter": maxiter, "ftol": 1e-9, "eps": 1e-6},
         )
     elapsed = time.perf_counter() - t0
 
     x_sol = np.clip(res.x, -a_bound, a_bound)
+    if not np.allclose(x_sol, last_x[0], atol=1e-10):
+        _record_iteration(x_sol, v0_ms, a_bound, jerk_bound, history_f, history_viol)
     sim = simulate_detailed(x_sol, v0_ms=v0_ms, smooth=True, k=0.5)
     audit = audit_simulation(sim, a_bound=a_bound, jerk_bound=jerk_bound)
     obj_val = float(objective(x_sol)) if sim is not None else float("inf")
@@ -428,6 +462,8 @@ def solve_slsqp_single(
         "message": str(res.message),
         "runtime_s": float(elapsed),
         "max_violation": _normalized_max_violation(sim, a_bound, jerk_bound),
+        "history_f": history_f,
+        "history_viol": history_viol,
     }
 
 
@@ -448,21 +484,35 @@ def solve_trust_constr_single(
         ub=np.inf,
     )
     bounds = Bounds(np.full(N_STEPS, -a_bound), np.full(N_STEPS, a_bound))
+    x0_clip = np.clip(np.asarray(x0, dtype=float), -a_bound, a_bound)
+
+    history_f: list[float | None] = []
+    history_viol: list[float] = []
+    last_x: list[np.ndarray] = [x0_clip.copy()]
+    _record_iteration(x0_clip, v0_ms, a_bound, None, history_f, history_viol)
+
+    def _cb(xk: np.ndarray, state: Any = None) -> bool:
+        last_x[0] = np.asarray(xk, dtype=float).copy()
+        _record_iteration(xk, v0_ms, a_bound, None, history_f, history_viol)
+        return False
 
     t0 = time.perf_counter()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         res = minimize(
             objective,
-            np.clip(np.asarray(x0, dtype=float), -a_bound, a_bound),
+            x0_clip,
             method="trust-constr",
             bounds=bounds,
             constraints=[nlc],
+            callback=_cb,
             options={"maxiter": maxiter, "gtol": 1e-6, "xtol": 1e-7},
         )
     elapsed = time.perf_counter() - t0
 
     x_sol = np.clip(res.x, -a_bound, a_bound)
+    if not np.allclose(x_sol, last_x[0], atol=1e-10):
+        _record_iteration(x_sol, v0_ms, a_bound, None, history_f, history_viol)
     sim = simulate_detailed(x_sol, v0_ms=v0_ms, smooth=True, k=0.5)
     audit = audit_simulation(sim, a_bound=a_bound, jerk_bound=None)
 
@@ -476,6 +526,8 @@ def solve_trust_constr_single(
         "message": str(res.message),
         "runtime_s": float(elapsed),
         "max_violation": _normalized_max_violation(sim, a_bound, None),
+        "history_f": history_f,
+        "history_viol": history_viol,
     }
 
 
@@ -584,6 +636,8 @@ def _package_run(
         "best_start": str(res.get("best_start", "zero")),
         "max_violation": float(res["max_violation"]),
         "avg_speed_kmh": float(avg_speed_kmh),
+        "history_f": [None if val is None else round(float(val), 6) for val in res.get("history_f", [])],
+        "history_viol": [round(float(val), 8) for val in res.get("history_viol", [])],
         "audit": res["audit"],
         "telemetry": sim,
     }
@@ -823,7 +877,11 @@ def print_benchmark_report(results: dict[str, Any]) -> None:
         if key not in results:
             continue
         r = results[key]
-        print(f"  {key}: iters={r['n_iter']}, runtime={r['runtime_s']:.3f}s, best_start={r['best_start']}")
+        print(
+            f"  {key}: iters={r['n_iter']}, runtime={r['runtime_s']:.3f}s, "
+            f"best_start={r['best_start']}, len(history_f)={len(r['history_f'])}, "
+            f"len(history_viol)={len(r['history_viol'])}"
+        )
         print(f"    audit = {r['audit']}")
 
     print("\n--- Fuel vs. Travel-Time Pareto Front (v0 = 90 km/h) ---")

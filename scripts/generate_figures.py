@@ -1038,6 +1038,116 @@ def plot_scipy_pulse_and_pareto(
     plt.close(fig)
 
 
+def plot_scipy_convergence(
+    out_path: Path,
+    pg50_run: dict,
+    slsqp90_run: dict,
+    tc90_run: dict,
+    gcmma90_hist: dict,
+):
+    """
+    2-panel Okabe-Ito publication figure comparing solver convergence:
+      Panel A: Objective Fuel Mass f(x) vs. Iteration
+      Panel B: Constraint Violation (log scale) vs. Iteration with 10^-3 tolerance line
+    """
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 4.9))
+
+    def _prep_series(hist_f, hist_v, start_idx=0):
+        it = np.arange(start_idx, start_idx + len(hist_f), dtype=float)
+        f_arr = np.array([np.nan if (v is None or v >= 1e9) else float(v) for v in hist_f], dtype=float)
+        v_arr = np.maximum(np.array([float(v) for v in hist_v], dtype=float), 1e-11)
+        return it, f_arr, v_arr
+
+    it_pg, f_pg, v_pg = _prep_series(pg50_run["history_f"], pg50_run["history_viol"], start_idx=0)
+    it_s90, f_s90, v_s90 = _prep_series(slsqp90_run["history_f"], slsqp90_run["history_viol"], start_idx=0)
+    it_tc, f_tc, v_tc = _prep_series(tc90_run["history_f"], tc90_run["history_viol"], start_idx=0)
+    it_gc, f_gc, v_gc = _prep_series(gcmma90_hist["f"], gcmma90_hist["violacao"], start_idx=1)
+
+    # Display window: 0..60 iterations so SLSQP (18-19 iters) and GCMMA (45 iters) are crisp,
+    # while showing trust-constr's slow interior-point crawl (continues to iter 300).
+    x_cap = 60
+    tc_mask = it_tc <= x_cap
+
+    # --- Panel A: Objective Fuel Mass f(x) vs. Iteration ---
+    ax1.plot(it_gc, f_gc, color=C_PURPLE, lw=1.9, ls="-.", marker="^", ms=3.4, markevery=3,
+             alpha=0.88, label=f"Custom GCMMA (v₀=90, {len(it_gc)} iters)")
+    ax1.plot(it_tc[tc_mask], f_tc[tc_mask], color=C_AMBER, lw=2.0, ls=":",
+             label=f"SciPy trust-constr (v₀=90, {tc90_run['n_iter']} iters)")
+    ax1.plot(it_s90, f_s90, color=C_ORANGE, lw=2.4, ls="--", marker="s", ms=4.2,
+             label=f"SciPy SLSQP Coast-Down (v₀=90, {slsqp90_run['n_iter']} iters)")
+    ax1.plot(it_pg, f_pg, color=C_BLUE, lw=2.6, marker="o", ms=4.5, zorder=5,
+             label=f"SciPy SLSQP Pulse-and-Glide (v₀=50, {pg50_run['n_iter']} iters)")
+
+    # Mark SLSQP convergence endpoints
+    ax1.scatter([it_pg[-1]], [f_pg[-1]], color=C_BLUE, s=68, edgecolors="white", linewidths=1.0, zorder=6)
+    ax1.scatter([it_s90[-1]], [f_s90[-1]], color=C_ORANGE, s=62, marker="s", edgecolors="white", linewidths=1.0, zorder=6)
+
+    ax1.annotate(
+        f"SLSQP converges cleanly\nin 18–19 iters\n(0.2219 / 0.2246 kg)",
+        xy=(it_s90[-1], f_s90[-1]),
+        xytext=(24.5, 0.168),
+        fontsize=8.1, fontweight="bold", color=C_BLUE,
+        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.1, connectionstyle="arc3,rad=-0.12"),
+        bbox=dict(boxstyle="round,pad=0.30", fc="#EFF6FF", ec="#93C5FD", lw=0.85),
+    )
+
+    ax1.annotate(
+        f"trust-constr continues\nto iter {tc90_run['n_iter']} ({tc90_run['telemetry']['total_fuel_kg']:.4f} kg) →",
+        xy=(x_cap, f_tc[tc_mask][-1]),
+        xytext=(38.5, 0.365),
+        fontsize=7.8, fontweight="bold", color="#B45309",
+        arrowprops=dict(arrowstyle="->", color=C_AMBER, lw=1.1, connectionstyle="arc3,rad=0.12"),
+        bbox=dict(boxstyle="round,pad=0.26", fc="#FFFBEB", ec="#FCD34D", lw=0.8),
+    )
+
+    ax1.set_title("A. Objective Fuel Mass Convergence, f(x)", loc="left", pad=10)
+    ax1.set_xlabel("Optimization Iteration, k")
+    ax1.set_ylabel("Total Fuel Mass, f(x) (kg)")
+    ax1.set_xlim(0, x_cap + 2)
+    ax1.set_ylim(0.145, 0.56)
+    ax1.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.9, loc="upper right")
+    style_axis(ax1)
+
+    # --- Panel B: Constraint Violation (log scale) vs. Iteration ---
+    ax2.semilogy(it_gc, v_gc, color=C_PURPLE, lw=1.9, ls="-.", marker="^", ms=3.4, markevery=3,
+                 alpha=0.88, label="Custom GCMMA (v₀=90)")
+    ax2.semilogy(it_tc[tc_mask], v_tc[tc_mask], color=C_AMBER, lw=2.0, ls=":",
+                 label="SciPy trust-constr (v₀=90)")
+    ax2.semilogy(it_s90, v_s90, color=C_ORANGE, lw=2.4, ls="--", marker="s", ms=4.2,
+                 label="SciPy SLSQP Coast-Down (v₀=90)")
+    ax2.semilogy(it_pg, v_pg, color=C_BLUE, lw=2.6, marker="o", ms=4.5, zorder=5,
+                 label="SciPy SLSQP Pulse-and-Glide (v₀=50)")
+
+    ax2.axhline(1e-3, color=C_TEAL, lw=1.35, ls=":", label="Feasibility tolerance (10⁻³)")
+    ax2.text(x_cap + 1.0, 1.5e-3, "tol = 10⁻³", ha="right", va="bottom",
+             fontsize=8.0, fontweight="bold", color=C_TEAL)
+
+    ax2.annotate(
+        "SLSQP drives violation\nto ~0 (≤ 10⁻¹¹ floor)",
+        xy=(it_pg[-1], v_pg[-1]),
+        xytext=(44.5, 2.2e-8),
+        fontsize=7.9, fontweight="bold", color=C_BLUE,
+        arrowprops=dict(arrowstyle="->", color=C_BLUE, lw=1.1, connectionstyle="arc3,rad=0.14"),
+        bbox=dict(boxstyle="round,pad=0.28", fc="#EFF6FF", ec="#93C5FD", lw=0.85),
+    )
+
+    ax2.set_title("B. Normalized Constraint Violation (Log Scale)", loc="left", pad=10)
+    ax2.set_xlabel("Optimization Iteration, k")
+    ax2.set_ylabel("Sum of Constraint Violations (log scale)")
+    ax2.set_xlim(0, x_cap + 2)
+    ax2.set_ylim(3e-12, 1e3)
+    ax2.legend(frameon=True, facecolor="white", edgecolor=C_GRID, fontsize=7.9, loc="upper right")
+    style_axis(ax2)
+
+    fig.suptitle(
+        "Solver Convergence Comparison: SciPy SLSQP & trust-constr vs. Custom GCMMA",
+        fontsize=13.2, fontweight="bold", color="#0F172A", y=1.01,
+    )
+    fig.tight_layout(w_pad=2.4)
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main():
     configure_matplotlib()
     assets_dir = REPO_ROOT / "assets"
@@ -1107,6 +1217,13 @@ def main():
         scipy_studies["scipy_pulse_glide_50"],
         scipy_studies["scipy_comfort_90"],
         scipy_studies["pareto_front"],
+    )
+    plot_scipy_convergence(
+        assets_dir / "scipy_convergence.png",
+        scipy_studies["scipy_pulse_glide_50"],
+        scipy_studies["scipy_slsqp_90"],
+        scipy_studies["scipy_trust_constr_90"],
+        opt_solver_90.historico,
     )
 
     def to_json_safe(sim):
