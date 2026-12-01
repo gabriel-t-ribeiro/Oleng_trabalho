@@ -2091,7 +2091,7 @@
       const zGrid = xiVals.map(xi =>
         vVals.map(v => {
           const gp = evalWithGearRatio(v, state.accel, xi);
-          const valid = gp.rpm >= 700 && gp.rpm <= 6200 && gp.Pe >= gp.Pi && gp.Pi > 0;
+          const valid = gp.rpm >= 550 && gp.rpm <= 6500 && gp.Pe * 1.05 >= gp.Pi && gp.Pi > 0;
           return valid ? Math.max(10, Math.min(39, gp.eta * 100)) : null;
         })
       );
@@ -2181,8 +2181,8 @@
         scene: {
           bgcolor: bgCol,
           aspectmode: "manual",
-          aspectratio: { x: 1.25, y: 1.05, z: 0.95 },
-          camera: { eye: { x: -1.15, y: -1.75, z: 0.88 } },
+          aspectratio: { x: 1.15, y: 1.0, z: 1.22 },
+          camera: { eye: { x: -1.35, y: 1.45, z: 0.85 } },
           xaxis: { title: "Vehicle Speed v (km/h)", range: [10, 125], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol },
           yaxis: { title: "Gear Ratio ξₙ", range: [0.75, 3.6], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol },
           zaxis: { title: "Thermal Efficiency η (%)", range: [14, 38], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol }
