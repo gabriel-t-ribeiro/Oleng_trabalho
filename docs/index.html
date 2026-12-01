@@ -2084,15 +2084,15 @@
       const gridCol = isDark ? "#1e293b" : "#cbd5e1";
 
       const vVals = [];
-      for (let v = 20; v <= 125; v += 2.5) vVals.push(v);
+      for (let v = 10; v <= 125; v += 2.5) vVals.push(v);
       const xiVals = [];
       for (let xi = 0.75; xi <= 3.6001; xi += 0.1) xiVals.push(Number(xi.toFixed(2)));
 
       const zGrid = xiVals.map(xi =>
         vVals.map(v => {
           const gp = evalWithGearRatio(v, state.accel, xi);
-          const valid = gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi;
-          return valid ? Math.max(0, Math.min(40, gp.eta * 100)) : null;
+          const valid = gp.rpm >= 700 && gp.rpm <= 6200 && gp.Pe >= gp.Pi && gp.Pi > 0;
+          return valid ? Math.max(10, Math.min(39, gp.eta * 100)) : null;
         })
       );
 
@@ -2102,9 +2102,9 @@
         y: xiVals,
         z: zGrid,
         colorscale: "Viridis",
-        cmin: 20,
+        cmin: 14,
         cmax: 38,
-        opacity: 0.88,
+        opacity: 0.86,
         showscale: true,
         colorbar: {
           title: { text: "η (%)", font: { color: textCol, size: 12 } },
@@ -2126,7 +2126,7 @@
         const xs = [], ys = [], zs = [];
         vVals.forEach(v => {
           const gp = evalWithGearRatio(v, state.accel, r.xi);
-          if (gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi) {
+          if (gp.rpm >= 700 && gp.rpm <= 6200 && gp.Pe >= gp.Pi && gp.Pi > 0) {
             xs.push(v); ys.push(r.xi); zs.push(gp.eta * 100 + 0.35);
           }
         });
@@ -2144,7 +2144,7 @@
       vVals.forEach(v => {
         const xiS = smoothGear(v, state.k);
         const gp = evalWithGearRatio(v, state.accel, xiS);
-        if (gp.rpm >= 1000 && gp.rpm <= 6000 && gp.Pe >= gp.Pi) {
+        if (gp.rpm >= 700 && gp.rpm <= 6200 && gp.Pe >= gp.Pi && gp.Pi > 0) {
           smX.push(v); smY.push(xiS); smZ.push(gp.eta * 100 + 0.7);
         }
       });
@@ -2157,7 +2157,7 @@
         });
       }
 
-      if (state.rpm >= 1000 && state.rpm <= 6000 && state.Pe >= state.Pi) {
+      if (state.rpm >= 700 && state.rpm <= 6200 && state.Pe >= state.Pi && state.Pi > 0) {
         traces.push({
           type: "scatter3d", mode: "markers", name: "Live (v, a)",
           x: [state.vKmh], y: [state.xi_n], z: [state.eta * 100 + 0.85],
@@ -2181,11 +2181,11 @@
         scene: {
           bgcolor: bgCol,
           aspectmode: "manual",
-          aspectratio: { x: 1.25, y: 1.05, z: 0.85 },
-          camera: { eye: { x: -1.45, y: -1.55, z: 0.90 } },
-          xaxis: { title: "Vehicle Speed v (km/h)", range: [20, 125], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol },
+          aspectratio: { x: 1.25, y: 1.05, z: 0.95 },
+          camera: { eye: { x: -1.15, y: -1.75, z: 0.88 } },
+          xaxis: { title: "Vehicle Speed v (km/h)", range: [10, 125], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol },
           yaxis: { title: "Gear Ratio ξₙ", range: [0.75, 3.6], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol },
-          zaxis: { title: "Thermal Efficiency η (%)", range: [20, 38], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol }
+          zaxis: { title: "Thermal Efficiency η (%)", range: [14, 38], color: textCol, gridcolor: gridCol, zerolinecolor: gridCol }
         }
       };
 
