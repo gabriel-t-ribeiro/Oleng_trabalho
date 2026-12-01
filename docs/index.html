@@ -395,8 +395,8 @@
       border: 1px solid var(--border);
     }
     .canvas-wrap.tall { height: 365px; }
-    .canvas-wrap.eff3d-wrap { height: 480px; }
-    @media (max-width: 640px) { .canvas-wrap.eff3d-wrap { height: 390px; } }
+    .canvas-wrap.eff3d-wrap { height: 540px; }
+    @media (max-width: 640px) { .canvas-wrap.eff3d-wrap { height: 420px; } }
     .canvas-wrap canvas { width: 100%; height: 100%; display: block; }
     #eff3dCanvas { cursor: grab; touch-action: none; }
     #eff3dCanvas.dragging { cursor: grabbing; }
@@ -2128,7 +2128,8 @@
       const padL = 68, padR = 78, padT = 22, padB = 48;
       const availW = Math.max(120, w - padL - padR);
       const availH = Math.max(120, h - padT - padB);
-      const scale = Math.min(availW / Math.max(0.2, maxRx - minRx), availH / Math.max(0.2, maxRy - minRy));
+      const fitH = Math.min(availH, 340);
+      const scale = Math.min(availW / Math.max(0.2, maxRx - minRx), fitH / Math.max(0.2, maxRy - minRy));
       const cx = padL + availW * 0.5 - ((minRx + maxRx) * 0.5) * scale;
       const cy = padT + availH * 0.5 - ((minRy + maxRy) * 0.5) * scale;
 
