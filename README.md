@@ -7,6 +7,7 @@
 [![Full Paper PDF](https://img.shields.io/badge/Report-Download_PDF-DC2626?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](docs/ONLE_2026_GCMMA_Report.pdf)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
+[![My Portfolio](https://img.shields.io/badge/My_Portfolio-gabriel--ribeiro.eu-6D28D9?style=for-the-badge)](https://gabriel-ribeiro.eu)
 
 </div>
 
@@ -285,8 +286,6 @@ python scripts/generate_figures.py
 # 5. (Optional) Run earlier SciPy / travel-time experiments from the repo root
 PYTHONPATH=. python experiments/driving_time_optimisation.py
 ```
-
-To host the interactive showcase on **GitHub Pages**: go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, select `main` and folder `/docs`, and click **Save**. Your live site will publish to `https://gabriel-t-ribeiro.github.io/Oleng_trabalho/`.
 
 ---
 
