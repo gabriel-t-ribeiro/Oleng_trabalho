@@ -33,7 +33,7 @@ v_max = Q_(120, 'km/h').to('m/s')
 v_min = Q_(50, 'km/h').to('m/s')
 n_min = 1000.0
 n_max = 6000.0
-a_max = 4.0
+a_max = 0.5  # m/s^2 (aligned with documented GCMMA benchmark)
 
 # --- Float Constants for Fast Math ---
 rd_f = params['rd'].to('m').magnitude

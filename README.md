@@ -2,10 +2,11 @@
 
 ![Vehicle Fuel Consumption Optimization with Custom GCMMA](assets/hero_banner.svg)
 
-[![Interactive Showcase](https://img.shields.io/badge/Live_Demo-Interactive_Showcase-0B57D0?style=for-the-badge&logo=googlechrome&logoColor=white)](https://gabriel-t-ribeiro.github.io/Oleng_trabalho/)
+[![Interactive Showcase](https://img.shields.io/badge/Live_Demo-Interactive_Showcase-0B57D0?style=for-the-badge&logo=googlechrome&logoColor=white)](https://gabriel-ribeiro.eu/Oleng_trabalho/)
 [![Published Report](https://img.shields.io/badge/DOI-10.48528%2F48c3--x460_(pp._79%E2%80%9387)-059669?style=for-the-badge&logo=doi&logoColor=white)](https://doi.org/10.48528/48c3-x460)
 [![Full Paper PDF](https://img.shields.io/badge/Report-Download_PDF-DC2626?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](docs/ONLE_2026_GCMMA_Report.pdf)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](#quick-start)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
 </div>
 
@@ -15,7 +16,7 @@
 
 This repository presents an end-to-end **Nonlinear Engineering Optimization** study minimizing the fuel consumption of a **5-speed Toyota Yaris** over a discretized **10 km** route ($\Delta s = 500\text{ m}$, $N = 20$ acceleration controls, $100$ nonlinear constraints). Rather than relying on black-box solvers, the optimization loop is driven by a **from-scratch GCMMA (Globally Convergent Method of Moving Asymptotes)** implementation (`gcmma_simples.py`) paired with a unit-verified analytical powertrain model (`analytic_formulation.py`).
 
-> **Explore interactively:** Open the **[Live Interactive Showcase](https://gabriel-t-ribeiro.github.io/Oleng_trabalho/)** (or open [`docs/index.html`](docs/index.html) locally in any browser) to test real-time powertrain efficiency maps, `tanh` gear smoothing, an interactive SCP/GCMMA line-search sandbox, and full-resolution animations.
+> **Explore interactively:** Open the **[Live Interactive Showcase](https://gabriel-ribeiro.eu/Oleng_trabalho/)** (or open [`docs/index.html`](docs/index.html) locally in any browser) to test real-time powertrain efficiency maps, `tanh` gear smoothing, an interactive SCP/GCMMA line-search sandbox, and full-resolution animations.
 
 ### Engineering Highlights
 
@@ -280,9 +281,12 @@ python scipy_benchmark.py
 
 # 4. Regenerate all publication-grade figures and interactive showcase data
 python scripts/generate_figures.py
+
+# 5. (Optional) Run earlier SciPy / travel-time experiments from the repo root
+PYTHONPATH=. python experiments/driving_time_optimisation.py
 ```
 
-To host the interactive showcase on **GitHub Pages**: go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, select `main` and folder `/docs`, and click **Save**. Your live site will publish to `https://gabriel-t-ribeiro.github.io/Oleng_trabalho/`.
+To host the interactive showcase on **GitHub Pages**: go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, select `main` and folder `/docs`, and click **Save**. Your live site will publish to `https://gabriel-ribeiro.eu/Oleng_trabalho/`.
 
 ---
 
